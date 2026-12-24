@@ -1,6 +1,6 @@
 """Product research (tool calls) and mandatory-requirement filtering."""
 
-from typing import Callable
+from collections.abc import Callable
 
 from app.agents.requirements import check_spec
 from app.config import get_settings
@@ -32,7 +32,9 @@ def research(
     if mode == "agent":
         if not get_llm().available:
             raise LLMUnavailable("No Gemini/Groq API key is configured")
-        outcome = browser_agent.research_with_agent(requirements, emit or (lambda *_: None), ask_user or (lambda _m: False))
+        outcome = browser_agent.research_with_agent(
+            requirements, emit or (lambda *_: None), ask_user or (lambda _m: False)
+        )
         if outcome.outcome == "cancelled":
             raise AgentCancelled(outcome.summary)
         if not outcome.products:
@@ -67,6 +69,7 @@ LIVE_MIN_REVIEWS = 10
 
 
 def trust_issues(product: dict) -> list[str]:
+    """Reasons to be cautious about a live listing's reviews."""
     if not product.get("live"):
         return []
     n = int(product.get("review_count", 0) or 0)
@@ -101,6 +104,7 @@ def filter_products(products: list[dict], requirements: dict) -> tuple[list[dict
 
 
 def fetch_reviews(products: list[dict]) -> dict[str, dict]:
+    """Review data per product id; live listings only have rating and count."""
     out = {}
     for p in products:
         if p.get("live"):  # listing-level data only; CartMind doesn't scrape individual reviews

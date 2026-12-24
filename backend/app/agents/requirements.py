@@ -16,11 +16,22 @@ CATEGORY_WORDS = {
 }
 
 SPEC_ALIASES = {
-    "ram": "ram_gb", "memory": "ram_gb", "ram_gb": "ram_gb",
-    "storage": "storage_gb", "ssd": "storage_gb", "disk": "storage_gb", "rom": "storage_gb", "storage_gb": "storage_gb",
-    "battery": "battery_hours", "battery_life": "battery_hours", "battery_hours": "battery_hours",
-    "anc": "anc", "noise_cancellation": "anc", "noise_cancelling": "anc",
-    "camera": "camera_mp", "camera_mp": "camera_mp",
+    "ram": "ram_gb",
+    "memory": "ram_gb",
+    "ram_gb": "ram_gb",
+    "storage": "storage_gb",
+    "ssd": "storage_gb",
+    "disk": "storage_gb",
+    "rom": "storage_gb",
+    "storage_gb": "storage_gb",
+    "battery": "battery_hours",
+    "battery_life": "battery_hours",
+    "battery_hours": "battery_hours",
+    "anc": "anc",
+    "noise_cancellation": "anc",
+    "noise_cancelling": "anc",
+    "camera": "camera_mp",
+    "camera_mp": "camera_mp",
     "battery_mah": "battery_mah",
 }
 
@@ -36,15 +47,30 @@ PRIORITY_WORDS = {
 # Specs that titles reliably state; a live listing missing one of these fails a mandatory requirement.
 LIVE_STRICT_KEYS = {"ram_gb", "storage_gb", "anc", "camera_mp", "battery_mah"}
 
-USE_CASES = ("coding", "programming", "software development", "gaming", "college", "office", "video editing",
-             "travel", "gym", "music", "students", "student", "photography")
+USE_CASES = (
+    "coding",
+    "programming",
+    "software development",
+    "gaming",
+    "college",
+    "office",
+    "video editing",
+    "travel",
+    "gym",
+    "music",
+    "students",
+    "student",
+    "photography",
+)
 
 
 def _num(text: str) -> float:
+    """'49,990' -> 49990.0."""
     return float(text.replace(",", ""))
 
 
 def _money(num: str, suffix: str | None) -> float:
+    """Apply a 'k' or 'lakh' suffix to an amount."""
     value = _num(num)
     suffix = (suffix or "").lower()
     if suffix == "k":
@@ -56,12 +82,14 @@ def _money(num: str, suffix: str | None) -> float:
 
 _BUDGET_RES = [
     r"budget[^\d₹]{0,20}(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(k|lakh|lac|l)?\b",
-    r"(?:under|below|less than|within|upto|up to|max(?:imum)?|around|about)\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(k|lakh|lac|l)?\b",
+    r"(?:under|below|less than|within|upto|up to|max(?:imum)?|around|about)\s*(?:₹|rs\.?|inr)?"
+    r"\s*([\d,]+(?:\.\d+)?)\s*(k|lakh|lac|l)?\b",
     r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)\s*(k|lakh|lac|l)?\b",
 ]
 
 
 def _find_budget(text: str) -> float | None:
+    """The budget mentioned in `text`, or None."""
     low = text.lower()
     for pattern in _BUDGET_RES:
         m = re.search(pattern, low)
@@ -73,7 +101,8 @@ def _find_budget(text: str) -> float | None:
 
 
 _LEADING = re.compile(
-    r"^(?:please\s+)?(?:can you\s+)?(?:find|search for|look for|looking for|get|buy|order|show|i\s+(?:need|want|am looking for)|"
+    r"^(?:please\s+)?(?:can you\s+)?(?:find|search for|look for|looking for|get|buy|order|show"
+    r"|i\s+(?:need|want|am looking for)|"
     r"add)(?:\s+me)?\s+(?:(?:a|an|the|some|my)\b\s*)?",
     re.I,
 )
@@ -90,12 +119,15 @@ def generic_category(query: str) -> str:
     phrase = _LEADING.sub("", first.strip().rstrip(".!?"))
     phrase = _CUT.split(phrase, maxsplit=1)[0]
     phrase = re.sub(r"[\"“”]", "", phrase).strip(" -")
-    if len(phrase) < 3 or re.match(r"^(something|anything|stuff|things?|a product|products?|items?|it|that|this)\b", phrase, re.I):
+    if len(phrase) < 3 or re.match(
+        r"^(something|anything|stuff|things?|a product|products?|items?|it|that|this)\b", phrase, re.I
+    ):
         return ""
     return phrase[:80]
 
 
 def heuristic_extract(query: str, allow_generic: bool = True) -> dict:
+    """Pattern-based requirement extraction, used when no model is available."""
     low = query.lower()
     category = None
     for cat, words in CATEGORY_WORDS.items():
@@ -151,6 +183,7 @@ def heuristic_extract(query: str, allow_generic: bool = True) -> dict:
 
 
 def normalize(req: dict | None) -> dict:
+    """Coerce any requirements dict into the standard shape."""
     req = dict(req or {})
     budget = req.get("budget") or {}
     if not isinstance(budget, dict):
@@ -173,12 +206,14 @@ def normalize(req: dict | None) -> dict:
 
 
 def extract_requirements(query: str) -> dict:
+    """Structured requirements for a new request."""
     result = _extract(query)
     result["search_text"] = query.strip()[:300]
     return result
 
 
 def _extract(query: str) -> dict:
+    """Ask the model first and fall back to the rules."""
     try:
         data = get_llm().invoke_json(prompts.EXTRACT_REQUIREMENTS.format(query=query), system=prompts.SYSTEM)
         if isinstance(data, dict):
@@ -195,6 +230,7 @@ def _extract(query: str) -> dict:
 
 
 def validate(req: dict) -> tuple[bool, str]:
+    """(ok, message): whether there is enough to start searching."""
     if not req.get("category"):
         return False, (
             "I couldn't tell what you want to buy. Which product category are you after "
@@ -207,6 +243,7 @@ def validate(req: dict) -> tuple[bool, str]:
 
 
 def spec_key(name: str) -> str:
+    """Canonical name for a spec, e.g. 'RAM' -> 'ram_gb'."""
     key = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
     return SPEC_ALIASES.get(key, key)
 
