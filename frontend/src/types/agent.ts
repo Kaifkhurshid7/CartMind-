@@ -1,3 +1,4 @@
+/** Activity events streamed from the backend. */
 export type EventStatus = 'done' | 'running' | 'waiting' | 'error'
 
 export interface AgentEvent {

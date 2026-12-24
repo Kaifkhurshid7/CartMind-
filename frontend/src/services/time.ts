@@ -1,3 +1,4 @@
+/** Relative time such as '5m ago'. */
 export function timeAgo(iso: string | undefined | null, now = Date.now()): string {
   if (!iso) return ''
   const diff = Math.max(0, now - new Date(iso).getTime())
@@ -9,6 +10,7 @@ export function timeAgo(iso: string | undefined | null, now = Date.now()): strin
   return new Date(iso).toLocaleDateString()
 }
 
+/** Day heading for the chat thread. */
 export function dayLabel(iso: string | undefined | null): string {
   if (!iso) return 'TODAY'
   const d = new Date(iso)
