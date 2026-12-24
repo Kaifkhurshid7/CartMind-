@@ -30,6 +30,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px;text-align:left;bord
 
 
 def _page(title: str, body: str, q: str = "") -> HTMLResponse:
+    """Wrap page content in the store layout."""
     return HTMLResponse(
         f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{html.escape(title)}</title>
 <style>{_STYLE}</style></head><body>
@@ -43,10 +44,12 @@ def _page(title: str, body: str, q: str = "") -> HTMLResponse:
 
 
 def _cart_ids(cart: str | None) -> list[str]:
+    """Product ids held in the cart cookie."""
     return [c for c in (cart or "").split(",") if c]
 
 
 def _tokens(text: str) -> list[str]:
+    """Search words from a query."""
     return [t for t in re.split(r"[^a-z0-9]+", text.lower()) if t]
 
 
@@ -66,6 +69,7 @@ def search_catalog(query: str) -> list[dict]:
 @router.get("", response_class=HTMLResponse)
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home():
+    """Store home page."""
     cats = "".join(
         f'<a class="btn" style="margin-right:8px" href="/store/search?q={c}">{c.title()}s</a>'
         for c in ("laptop", "headphones", "phone")
@@ -78,6 +82,7 @@ def home():
 
 @router.get("/search", response_class=HTMLResponse)
 def search(q: str = Query("")):
+    """Search results page."""
     results = search_catalog(q)
     if not results:
         body = f'<div class="card" data-testid="no-results">No results for “{html.escape(q)}”.</div>'
@@ -97,6 +102,7 @@ def search(q: str = Query("")):
 
 @router.get("/product/{product_id}", response_class=HTMLResponse)
 def product_page(product_id: str):
+    """Product detail page."""
     p = catalog.get_product(product_id)
     if not p:
         return HTMLResponse(_page("Not found", '<div class="card">Product not found.</div>').body, status_code=404)
@@ -123,6 +129,7 @@ def product_page(product_id: str):
 
 @router.post("/cart/add")
 def cart_add(product_id: str = Form(...), cart: str | None = Cookie(default=None)):
+    """Add a product to the cart cookie."""
     product = catalog.get_product(product_id)
     ids = _cart_ids(cart)
     if product and product["available"] and product_id not in ids:
@@ -134,6 +141,7 @@ def cart_add(product_id: str = Form(...), cart: str | None = Cookie(default=None
 
 @router.post("/cart/remove")
 def cart_remove(product_id: str = Form(...), cart: str | None = Cookie(default=None)):
+    """Remove a product from the cart cookie."""
     ids = [i for i in _cart_ids(cart) if i != product_id]
     resp = RedirectResponse("/store/cart", status_code=303)
     resp.set_cookie("cart", ",".join(ids), httponly=True, samesite="lax")
@@ -142,6 +150,7 @@ def cart_remove(product_id: str = Form(...), cart: str | None = Cookie(default=N
 
 @router.get("/cart", response_class=HTMLResponse)
 def cart_page(cart: str | None = Cookie(default=None)):
+    """Cart page."""
     items = [p for p in (catalog.get_product(i) for i in _cart_ids(cart)) if p]
     if not items:
         return _page("Cart", '<div class="card" data-testid="cart-empty">Your cart is empty.</div>')
@@ -157,5 +166,5 @@ def cart_page(cart: str | None = Cookie(default=None)):
         f'<h1>Your cart</h1>{rows}<div class="card"><strong>Total: '
         f'<span data-testid="cart-total" data-total="{total}">{format_inr(total)}</span></strong>'
         '<p class="muted">Checkout is intentionally disabled — CartMind stops before payment.</p>'
-        '<button disabled>Proceed to checkout</button></div>',
+        "<button disabled>Proceed to checkout</button></div>",
     )
