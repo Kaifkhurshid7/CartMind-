@@ -32,7 +32,10 @@ export default function PromptLibrary({
 }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const shown = useMemo(() => prompts.filter((p) => p.toLowerCase().includes(query.trim().toLowerCase())), [prompts, query])
+  const shown = useMemo(
+    () => prompts.filter((p) => p.toLowerCase().includes(query.trim().toLowerCase())),
+    [prompts, query],
+  )
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'ArrowDown') {
@@ -68,7 +71,12 @@ export default function PromptLibrary({
       </div>
 
       <p className="px-4 pb-1 pt-3 text-[12px] font-medium text-fg-3">{title}</p>
-      <ul className="thread-scroll overflow-y-auto overscroll-contain px-2 pb-2" style={{ maxHeight: maxListHeight }} role="listbox" aria-label={title}>
+      <ul
+        className="thread-scroll overflow-y-auto overscroll-contain px-2 pb-2"
+        style={{ maxHeight: maxListHeight }}
+        role="listbox"
+        aria-label={title}
+      >
         {shown.length === 0 && <li className="px-3 py-3 text-[13px] text-fg-3">No matching ideas</li>}
         {shown.map((p, i) => (
           <li key={p}>

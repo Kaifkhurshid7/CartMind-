@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom'
 
+/** Shown on the history page before the first search. */
 export default function EmptyHistoryState() {
   return (
     <div className="flex flex-col items-center px-4 py-16 text-center">
       <h2 className="text-[18px] font-semibold text-fg">No shopping sessions yet</h2>
-      <p className="mt-2 max-w-sm text-[14px] leading-6 text-fg-2">Your previous product searches and comparisons will appear here.</p>
+      <p className="mt-2 max-w-sm text-[14px] leading-6 text-fg-2">
+        Your previous product searches and comparisons will appear here.
+      </p>
       <Link to="/" className="btn-primary mt-6 h-10 px-5">
         Start Shopping
       </Link>
