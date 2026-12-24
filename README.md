@@ -11,7 +11,7 @@
 ![Gemini](https://img.shields.io/badge/Google%20Gemini-LLM-4285F4?logo=googlegemini&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-browser%20automation-2EAD33?logo=playwright&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
-![Tests](https://img.shields.io/badge/tests-109%20passing-brightgreen)
+[![CI](https://github.com/Kaifkhurshid7/CartMind-/actions/workflows/ci.yml/badge.svg)](https://github.com/Kaifkhurshid7/CartMind-/actions/workflows/ci.yml)
 
 > Describe what you want in plain language. CartMind researches the options, recommends one, and, once you approve, adds it to your cart.
 >
@@ -23,6 +23,7 @@
 
 ## Table of contents
 
+- [Screenshots](#screenshots)
 1. [What it does](#1-what-it-does)
 2. [How it works](#2-how-it-works)
    - [System architecture](#21-system-architecture)
@@ -40,7 +41,20 @@
 10. [Testing](#10-testing)
 11. [Failure handling](#11-failure-handling)
 12. [Known limitations](#12-known-limitations)
-13. [Responsible use](#13-responsible-use)
+13. [Troubleshooting](#13-troubleshooting)
+14. [Responsible use](#14-responsible-use)
+
+---
+
+## Screenshots
+
+| Ask for anything | Watch the agent work |
+|---|---|
+| ![Home screen with a request box and starter suggestions](docs/images/01_home.png) | ![Live activity timeline while the agent researches](docs/images/03_agent_activity.png) |
+| **Compare and approve** | **Verified in your cart** |
+| ![Score breakdown, comparison table and approval card](docs/images/02_recommendation.png) | ![Confirmation that the item was added to the cart](docs/images/04_cart.png) |
+
+![Shopping history with the status of each session](docs/images/05_history.png)
 
 ---
 
@@ -63,6 +77,8 @@ You can chat throughout. Ask *"why this one?"* or *"is 16GB enough?"*, or change
 ---
 
 ## 2. How it works
+
+For a worked example, the scoring rules and how to extend the agent, see [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ### 2.1 System architecture
 
@@ -134,7 +150,7 @@ sequenceDiagram
     rect rgb(240, 245, 255)
     Note over G,S: Research phase: no side effects
     G->>B: research(requirements)
-    loop until enough candidates (≤ 28 steps)
+    loop until enough candidates (≤ 12 steps by default)
         B->>LLM: page snapshot + goal → pick ONE action
         LLM-->>B: goto / click / type / report_product …
         B->>S: act in the browser
@@ -270,10 +286,12 @@ stateDiagram-v2
     started --> running
     running --> needs_clarification: unclear request
     running --> no_results: nothing meets requirements
-    running --> failed: blocked / site error
+    running --> failed: blocked / site error / restart
+    running --> cancelled: Cancel
     running --> waiting_for_user: login / robot check
     waiting_for_user --> running: Continue
     waiting_for_user --> cancelled: Cancel / timeout
+    waiting_for_user --> failed: server restart
     running --> waiting_for_approval: recommendation ready
     waiting_for_approval --> running: refine request (re-plan)
     waiting_for_approval --> cancelled: Cancel
@@ -285,7 +303,8 @@ stateDiagram-v2
     price_changed --> cancelled: declined
     executing --> waiting_for_approval: unavailable → next best
     executing --> completed: item verified in cart
-    executing --> failed: error
+    executing --> cancelled: Cancel before the click
+    executing --> failed: error / restart
     completed --> [*]
     cancelled --> [*]
     failed --> [*]
@@ -301,7 +320,7 @@ CartMind is designed so that the worst possible outcome is an extra item in a ca
 
 | Risk | Protection |
 |---|---|
-| Accidental purchase | `Buy Now`, `Proceed to Buy`, `Checkout`, `Pay…`, `Place order`, `1-Click` clicks are **refused**; checkout / payment / `gp/buy` URLs are **refused**. The flow can only add to cart. |
+| Accidental purchase | `Buy Now`, `Proceed to Buy`, `Checkout`, `Pay…`, `Place order`, `1-Click` clicks and key presses are **refused**; checkout / payment / `gp/buy` URLs are **refused**. The flow can only add to cart. |
 | Acting without consent | The graph **pauses on a LangGraph interrupt**; only an explicit `approved: true` resumes it. Chat messages can only *open* the approval card. |
 | Wrong price | Add to Cart is refused until the agent has called `confirm_price` with the displayed price. A mismatch pauses and asks you. |
 | Credential handling | Password, card, CVV, OTP, UPI and sign-in-page fields **cannot be typed into**. You sign in yourself; the agent only ever sees a logged-in page. |
@@ -309,7 +328,7 @@ CartMind is designed so that the worst possible outcome is an extra item in a ca
 | Wandering | Only allow-listed domains open (`google`, `bing`, `duckduckgo`, `amazon.in/.com`, `flipkart.com`). Navigation that lands elsewhere is reversed. |
 | Hallucinated success | "I added it" is **never trusted**. The cart page is re-opened and the item must be present. |
 | Weak listings | Listings with few or no reviews, or a spec not stated in the title, are **shown with a warning and ranked lower**, never silently hidden. Only products over budget or contradicting a stated spec are removed. |
-| Runaway agent | Hard step budgets (research 20, shopping 18) and a timeout on every human hand-off. |
+| Runaway agent | Hard step budgets (research 12, shopping 18 by default) and a timeout on every human hand-off. |
 | Leaked secrets | API keys live only on the backend. Your browser profile (`browser_profile/`) holds cookies and is **git-ignored**. |
 
 ---
@@ -340,6 +359,7 @@ Set with `SHOPPING_MODE`.
 | **Storage** | SQLite (sessions, products, events, checkpoints) |
 | **RAG (optional)** | Lightweight TF-IDF retriever over `knowledge_base/documents/` |
 | **Testing** | pytest, real Chromium, scripted model for the agent loop |
+| **Quality** | Ruff, Prettier, TypeScript strict mode, GitHub Actions |
 | **Packaging** | Docker, docker-compose, nginx |
 
 ---
@@ -350,47 +370,30 @@ Set with `SHOPPING_MODE`.
 cartmind/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                 # FastAPI app factory
-│   │   ├── config.py               # settings (env-driven)
-│   │   ├── api/                    # shopping.py · chat.py · health.py
-│   │   ├── agents/                 # ── the LangGraph brain ──
-│   │   │   ├── graph.py            #   workflow wiring + SQLite checkpointer
-│   │   │   ├── nodes.py            #   17 node functions + routers
-│   │   │   ├── state.py            #   ShoppingState
-│   │   │   ├── requirements.py     #   extraction (LLM + rules), validation, spec checks
-│   │   │   ├── research.py         #   candidate search, filtering, confidence warnings
-│   │   │   ├── comparison.py       #   deterministic scoring + comparison text
-│   │   │   ├── recommendation.py   #   reasons, trade-offs, alternatives
-│   │   │   ├── approval.py         #   human-in-the-loop payloads
-│   │   │   ├── replanning.py       #   merge refinements, near-misses
-│   │   │   └── shopping.py         #   dispatch to the right shopping tool
-│   │   ├── tools/
-│   │   │   ├── browser_agent.py    #   LLM-driven browsing agent and guardrails
-│   │   │   ├── amazon_tool.py      #   scripted Amazon.in search / add-to-cart
-│   │   │   ├── playwright_tool.py  #   demo-store automation
-│   │   │   └── search_tool.py · product_tool.py · review_tool.py
-│   │   ├── llm/                    # gemini.py · key_manager.py · prompts.py
-│   │   ├── services/               # runner · sessions · chat_service · handoff
-│   │   ├── rag/                    # embeddings · vectorstore · retriever
-│   │   ├── store/                  # offline demo store (catalog + routes)
+│   │   ├── main.py            # FastAPI app factory
+│   │   ├── config.py          # settings (environment driven)
+│   │   ├── api/               # HTTP routes: shopping, chat, health, prompt
+│   │   ├── agents/            # LangGraph workflow: graph, nodes, scoring, recommendation
+│   │   ├── tools/             # browsing agent, Amazon and demo-store automation
+│   │   ├── services/          # runner, sessions, chat, hand-off, cancellation
+│   │   ├── llm/               # Gemini/Groq client, key rotation, prompts
+│   │   ├── rag/               # TF-IDF retrieval over the buying guides
+│   │   ├── store/             # offline demo store
 │   │   └── database/ · schemas/ · utils/
-│   ├── login.py                    # one-time sign-in helper
-│   ├── requirements.txt
+│   ├── login.py               # one-time sign-in helper
+│   ├── requirements.txt       # runtime dependencies
+│   ├── requirements-dev.txt   # adds the linter
 │   └── Dockerfile
 ├── frontend/
-│   ├── src/
-│   │   ├── pages/                  # Home · ShoppingSession · History
-│   │   ├── components/             # Chat · Composer · ProductCard · ProductComparison
-│   │   │                           # AgentActivity · ApprovalDialog · UserAction · CartStatus · Shell
-│   │   ├── hooks/                  # useShoppingSession · useAgentStream · useHealth
-│   │   └── services/ · types/
+│   ├── src/                   # pages · components · hooks · services · types
 │   ├── nginx.conf
 │   └── Dockerfile
-├── knowledge_base/documents/       # RAG source documents
-├── tests/                          # 109 tests: agents · tools · api · playwright
-├── docker-compose.yml
-├── .env.example
-└── README.md
+├── knowledge_base/documents/  # buying guides used by chat
+├── tests/                     # agents · tools · api · playwright
+├── docs/                      # HOW_IT_WORKS.md · PRD.md · screenshots
+├── .github/workflows/ci.yml   # lint, format, tests and build
+├── pyproject.toml             # ruff configuration
+└── docker-compose.yml
 ```
 
 ---
@@ -490,15 +493,15 @@ Free API tiers limit requests per day, so CartMind keeps the number of model cal
 | Phase | Model calls | Notes |
 |---|---|---|
 | Requirement extraction | 1 | Rule-based fallback if unavailable. |
-| Research (browsing agent) | up to 20 | One per page action; stops as soon as 8 candidates are recorded. |
+| Research (browsing agent) | up to 12 | One per page action; stops as soon as 5 candidates are recorded. |
 | Comparison text | 1 | Scoring itself is deterministic Python. |
 | Review summary | 0 | Skipped when a listing has no review text. |
 | Recommendation text | 1 | |
 | Add to cart on Amazon.in | **0** | Built-in routine on your logged-in profile. |
 | Add to cart on other sites | up to 18 | AI agent. Also the fallback if the built-in routine fails. |
-| Each chat message | 1 | Intent routing uses rules when possible. |
+| Each chat message | 1 to 2 | One to classify the message, one to answer it or merge the change. A change also starts a new search. |
 
-A typical Amazon task uses roughly **15 to 25 calls**, so 25 tasks (for example 5 test runs and 20 demo runs) fit in about 400 to 600 calls.
+With the default settings, an Amazon task uses **up to about 15 calls** plus any chat messages, so 25 tasks (for example 5 test runs and 20 demo runs) need at most about 375 calls.
 Use several keys from separate Google projects and a Groq key as the fallback to stay within free limits.
 
 ---
@@ -533,7 +536,7 @@ Interactive OpenAPI documentation is served at `http://localhost:8000/docs`.
 backend/.venv/bin/python -m pytest          # Windows: backend\.venv\Scripts\python -m pytest
 ```
 
-**109 tests, no API key or internet needed.**
+**No API key or internet needed.** Browser tests use a headless Chromium against the built-in demo store.
 
 | Area | Covered |
 |---|---|
@@ -544,7 +547,23 @@ backend/.venv/bin/python -m pytest          # Windows: backend\.venv\Scripts\pyt
 | **Guardrails** | Buy-Now / checkout / payment refusal, domain allow-list, credential fields, price-confirm gate, false-success detection, step budget, hand-off cancel |
 | **Playwright** | Real Chromium: add to cart, unavailable, price change, not found, site down, timeouts |
 | **API** | Lifecycle, 409 gating, double-approve, chat intents, SSE replay, response fields |
+| **Cancellation** | During research, before and after the Add to Cart click, queued runs |
 | **Parsing** | Price / rating / spec extraction from live-listing titles, confidence warnings |
+
+### Code quality
+
+CI runs these on every push and pull request. Run them before committing:
+
+```bash
+pip install -r backend/requirements-dev.txt
+ruff check .              # lint
+ruff format .             # format Python
+
+cd frontend
+npm run format            # format TypeScript and CSS
+npm run build             # type-check and build
+```
+
 
 ---
 
@@ -561,14 +580,16 @@ backend/.venv/bin/python -m pytest          # Windows: backend\.venv\Scripts\pyt
 | LLM quota / outage | A key that exhausts its quota is parked (hours for a daily limit, about a minute for a per-minute limit) and calls go straight to the next key, then Groq, then the rule-based fallback. |
 | Step budget exhausted | Reports what it found and where it got stuck; never fakes success. |
 | Browser step fails | Reports the failed step instead of pretending it worked. |
+| You cancel while it is working | The run stops and nothing is added. If Add to Cart was already pressed, it says so and checks the cart. |
 | Server restarts mid-approval | Checkpoints are in SQLite, so the approval can still be answered. |
+| Server restarts mid-search or during a sign-in pause | The session is marked failed with a message asking you to start again. |
 
 ---
 
 ## 12. Known limitations
 
 - **Site layouts change.** The agent adapts by reading pages, but heavy redesigns, A/B tests or aggressive bot protection can make it fail or hit the step limit.
-- **One browsing task at a time.** All runs share one browser profile, so concurrent sessions would conflict.
+- **One browsing task at a time.** All runs share one browser profile, so concurrent sessions queue and wait their turn.
 - **Hand-offs are in-process.** A pending login/robot-check wait is lost if the server restarts (approvals are not).
 - **Listing-level data.** Specs come from titles and visible page text; individual review text isn't scraped.
 - **LLM-dependent.** Navigation quality depends on the model; smaller models take more steps.
@@ -576,7 +597,17 @@ backend/.venv/bin/python -m pytest          # Windows: backend\.venv\Scripts\pyt
 
 ---
 
-## 13. Responsible use
+## 13. Troubleshooting
+
+**"Added to cart" but my normal browser shows an empty cart.** CartMind operates its own Chrome window with its own
+profile (`backend/browser_profile`), not the Chrome you use every day. Until you are signed in to Amazon *in that
+window*, items go into a guest cart that only exists there. Run `python login.py` in `backend`, sign in to Amazon, and
+close the window; later runs then use your account's cart, visible from any browser. CartMind also pauses and asks you
+to sign in if it sees the window is signed out.
+
+---
+
+## 14. Responsible use
 
 CartMind operates real shopping sites at a human pace, intended for **personal use with the user approving each action**. Amazon, Flipkart and similar sites restrict automated access in their terms of service; use CartMind responsibly, do not run it at volume, and do not use it to circumvent any site's security measures. It deliberately does not solve CAPTCHAs, store credentials, or complete payments.
 
@@ -587,11 +618,3 @@ CartMind operates real shopping sites at a human pace, intended for **personal u
 **CartMind**: understand, research, reason, recommend, ask permission, act, verify, report.
 
 </div>
-
-## Troubleshooting
-
-**"Added to cart" but my normal browser shows an empty cart.** CartMind operates its own Chrome window with its own
-profile (`backend/browser_profile`), not the Chrome you use every day. Until you are signed in to Amazon *in that
-window*, items go into a guest cart that only exists there. Run `python login.py` in `backend`, sign in to Amazon, and
-close the window; later runs then use your account's cart, visible from any browser. CartMind also pauses and asks you
-to sign in if it sees the window is signed out.
