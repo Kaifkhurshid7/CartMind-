@@ -8,5 +8,9 @@ export const navRowCls = (active: boolean) =>
 
 /** Label that fades with the collapsing sidebar instead of wrapping. */
 export function NavLabel({ hidden, children }: { hidden: boolean; children: ReactNode }) {
-  return <span className={`min-w-0 truncate transition-opacity duration-fast ${hidden ? 'opacity-0' : 'opacity-100'}`}>{children}</span>
+  return (
+    <span className={`min-w-0 truncate transition-opacity duration-fast ${hidden ? 'opacity-0' : 'opacity-100'}`}>
+      {children}
+    </span>
+  )
 }

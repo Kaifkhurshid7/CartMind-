@@ -32,5 +32,9 @@ export function StatusDot({ status }: { status: string }) {
 
 export default function StatusBadge({ status }: { status: string }) {
   const s = statusInfo(status)
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${s.cls}`}>{s.text}</span>
+  return (
+    <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${s.cls}`}>
+      {s.text}
+    </span>
+  )
 }
