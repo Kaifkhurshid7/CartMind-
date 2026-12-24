@@ -1,34 +1,48 @@
+"""Request and response bodies for the shopping and chat endpoints."""
+
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 
 class StartRequest(BaseModel):
+    """A new shopping request."""
+
     query: str = Field(min_length=3, max_length=1000)
 
 
 class StartResponse(BaseModel):
+    """Id of the new session."""
+
     session_id: str
     status: str = "started"
 
 
 class ApproveRequest(BaseModel):
+    """The user's answer to an approval or price change."""
+
     product_id: str | None = None
     approved: bool = True
     accept_price_change: bool = False
 
 
 class ChatRequest(BaseModel):
+    """One chat message."""
+
     message: str = Field(min_length=1, max_length=2000)
 
 
 class ChatResponse(BaseModel):
+    """The reply and what the UI should do next."""
+
     reply: str
     intent: str
     action: str | None = None  # e.g. "request_approval", "replanning", "cancelled"
 
 
 class StatusResponse(BaseModel):
+    """Lightweight status poll."""
+
     session_id: str
     status: str
     current_step: str
@@ -36,6 +50,8 @@ class StatusResponse(BaseModel):
 
 
 class SessionOut(BaseModel):
+    """The full session view."""
+
     id: str
     query: str
     status: str
