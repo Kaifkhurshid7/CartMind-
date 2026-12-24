@@ -5,7 +5,9 @@ from tests.conftest import wait_for_status
 WAITING = {"waiting_for_approval", "failed", "no_results", "needs_clarification"}
 
 
-def _start(client: httpx.Client, query="I need a laptop under ₹50,000 for coding with 16GB RAM and 512GB storage") -> str:
+def _start(
+    client: httpx.Client, query="I need a laptop under ₹50,000 for coding with 16GB RAM and 512GB storage"
+) -> str:
     r = client.post("/api/shopping/start", json={"query": query})
     assert r.status_code == 200
     return r.json()["session_id"]

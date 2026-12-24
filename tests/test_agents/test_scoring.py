@@ -27,7 +27,9 @@ def test_battery_priority_promotes_long_battery_product():
 
 
 def test_recommendation_is_grounded_without_llm():
-    req = normalize({"category": "headphones", "budget": {"maximum": 5000}, "requirements": {"anc": "yes", "battery": "30 hours+"}})
+    req = normalize(
+        {"category": "headphones", "budget": {"maximum": 5000}, "requirements": {"anc": "yes", "battery": "30 hours+"}}
+    )
     scored = score_products(_shortlist(req), req)
     rec = build_recommendation(scored[0], scored, req)
     assert rec["product"]["price"] <= 5000
@@ -38,13 +40,36 @@ def test_recommendation_is_grounded_without_llm():
 def test_products_without_a_category_can_be_scored_and_recommended():
     """Browsing-agent products come from arbitrary sites and product types (a book has no 'laptop' logic)."""
     req = normalize({"category": "paperback of atomic habits", "budget": {"maximum": 500}})
-    base = {"brand": "Penguin", "currency": "INR", "specs": {}, "available": True, "live": True, "via_agent": True,
-            "features": [], "reviews": [], "source": "amazon.in"}
+    base = {
+        "brand": "Penguin",
+        "currency": "INR",
+        "specs": {},
+        "available": True,
+        "live": True,
+        "via_agent": True,
+        "features": [],
+        "reviews": [],
+        "source": "amazon.in",
+    }
     products = [
-        {**base, "id": "web-1", "name": "Atomic Habits (English)", "price": 399.0, "rating": 4.6, "review_count": 90000,
-         "url": "https://www.amazon.in/dp/B0A"},
-        {**base, "id": "web-2", "name": "Atomic Habits (Hindi)", "price": 277.0, "rating": 4.5, "review_count": 5100,
-         "url": "https://www.amazon.in/dp/B0B"},
+        {
+            **base,
+            "id": "web-1",
+            "name": "Atomic Habits (English)",
+            "price": 399.0,
+            "rating": 4.6,
+            "review_count": 90000,
+            "url": "https://www.amazon.in/dp/B0A",
+        },
+        {
+            **base,
+            "id": "web-2",
+            "name": "Atomic Habits (Hindi)",
+            "price": 277.0,
+            "rating": 4.5,
+            "review_count": 5100,
+            "url": "https://www.amazon.in/dp/B0B",
+        },
     ]
     assert all("category" not in p for p in products)
     scored = score_products(products, req)
@@ -54,9 +79,21 @@ def test_products_without_a_category_can_be_scored_and_recommended():
 
 
 def _product(pid, name, price, rating, reviews, **extra):
-    return {"id": pid, "name": name, "brand": "X", "currency": "INR", "price": price, "rating": rating,
-            "review_count": reviews, "specs": extra.pop("specs", {}), "features": extra.pop("features", []),
-            "available": True, "source": "amazon.in", "url": "https://x", **extra}
+    return {
+        "id": pid,
+        "name": name,
+        "brand": "X",
+        "currency": "INR",
+        "price": price,
+        "rating": rating,
+        "review_count": reviews,
+        "specs": extra.pop("specs", {}),
+        "features": extra.pop("features", []),
+        "available": True,
+        "source": "amazon.in",
+        "url": "https://x",
+        **extra,
+    }
 
 
 def test_category_families_map_free_text_to_scoring_logic():
