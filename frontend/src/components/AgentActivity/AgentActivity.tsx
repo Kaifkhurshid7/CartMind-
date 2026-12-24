@@ -16,7 +16,9 @@ function Spinner() {
 
 /** Plain status dot: neutral when done, amber when it hit a problem or is waiting. */
 function Dot({ tone }: { tone: 'done' | 'warn' }) {
-  return <span className={`h-2 w-2 rounded-full ${tone === 'warn' ? 'bg-amber-400' : 'bg-zinc-300'}`} aria-hidden="true" />
+  return (
+    <span className={`h-2 w-2 rounded-full ${tone === 'warn' ? 'bg-amber-400' : 'bg-zinc-300'}`} aria-hidden="true" />
+  )
 }
 
 function StepIcon({ event, live, resolved }: { event: AgentEvent; live: boolean; resolved: boolean }) {
@@ -43,7 +45,10 @@ export default function AgentActivity({ events, status }: { events: AgentEvent[]
   const failed = !busy && (status === 'failed' || status === 'no_results')
 
   return (
-    <section className="overflow-hidden rounded-card border border-line bg-white shadow-soft" aria-label="Agent activity">
+    <section
+      className="overflow-hidden rounded-card border border-line bg-white shadow-soft"
+      aria-label="Agent activity"
+    >
       <button
         className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left focus-ring"
         onClick={() => setOpen((o) => !o)}
@@ -89,7 +94,11 @@ export default function AgentActivity({ events, status }: { events: AgentEvent[]
                   <StepIcon event={e} live={live} resolved={resolved} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className={`min-w-0 break-words text-[13px] leading-5 ${live ? 'font-medium text-fg' : 'text-fg-2'}`}>{e.message}</p>
+                  <p
+                    className={`min-w-0 break-words text-[13px] leading-5 ${live ? 'font-medium text-fg' : 'text-fg-2'}`}
+                  >
+                    {e.message}
+                  </p>
                 </div>
               </li>
             )

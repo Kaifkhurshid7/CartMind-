@@ -32,8 +32,8 @@ export default function ApprovalDialog({ recommendation, priceChange, busy, onAp
 
       {priceChange ? (
         <p className="mt-1 text-sm text-amber-700">
-          The price changed from <s>{inr(priceChange.old)}</s> to <strong>{inr(priceChange.new)}</strong>. Do you still want me to
-          continue?
+          The price changed from <s>{inr(priceChange.old)}</s> to <strong>{inr(priceChange.new)}</strong>. Do you still
+          want me to continue?
         </p>
       ) : (
         <>
