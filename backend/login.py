@@ -14,10 +14,12 @@ SITES = ["https://www.amazon.in/gp/sign-in.html", "https://www.flipkart.com/acco
 
 
 def main() -> None:
+    """Open the sign-in pages and wait for the window to be closed."""
     s = get_settings()
     with sync_playwright() as p:
-        common = dict(user_data_dir=s.browser_profile_dir, headless=False, viewport={"width": 1366, "height": 820},
-                      locale="en-IN")
+        common = dict(
+            user_data_dir=s.browser_profile_dir, headless=False, viewport={"width": 1366, "height": 820}, locale="en-IN"
+        )
         try:
             ctx = p.chromium.launch_persistent_context(channel=s.agent_browser_channel or None, **common)
         except Exception:  # noqa: BLE001  (Chrome not installed: use bundled Chromium)
