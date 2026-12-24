@@ -6,6 +6,7 @@ from app.store.routes import search_catalog
 
 
 def public_product(p: dict) -> dict:
+    """A catalogue entry without review text, with its store URL."""
     out = {k: v for k, v in p.items() if k != "reviews"}
     out["url"] = f"/store/product/{p['id']}"
     return out

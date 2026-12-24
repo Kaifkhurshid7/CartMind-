@@ -1,3 +1,5 @@
+"""Small shared helpers."""
+
 import json
 import re
 import uuid
@@ -5,10 +7,12 @@ from typing import Any
 
 
 def new_session_id() -> str:
+    """A unique session id."""
     return f"session_{uuid.uuid4().hex[:12]}"
 
 
 def format_inr(amount: float | int | None) -> str:
+    """Format an amount in rupees."""
     if amount is None:
         return "n/a"
     return f"₹{int(round(amount)):,}"
