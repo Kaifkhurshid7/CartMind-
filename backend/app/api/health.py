@@ -1,3 +1,5 @@
+"""Health endpoint."""
+
 from fastapi import APIRouter
 
 from app.config import get_settings
@@ -8,6 +10,7 @@ router = APIRouter(prefix="/api", tags=["health"])
 
 @router.get("/health")
 def health():
+    """Readiness, mode and LLM status for the UI."""
     llm = get_llm()
     settings = get_settings()
     return {
@@ -19,5 +22,7 @@ def health():
         "agent_ready": settings.shopping_mode == "agent" and llm.available and llm.last_error is None,
         "llm_error": llm.last_error,
         "llm_slots": llm.slot_status() if llm.available else [],
-        "site": {"agent": "Web: Google, Amazon, Flipkart", "live": "Amazon.in"}.get(settings.shopping_mode, "Demo store"),
+        "site": {"agent": "Web: Google, Amazon, Flipkart", "live": "Amazon.in"}.get(
+            settings.shopping_mode, "Demo store"
+        ),
     }
