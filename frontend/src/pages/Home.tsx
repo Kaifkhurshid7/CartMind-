@@ -9,11 +9,27 @@ import { errorMessage } from '../services/api'
 import { startShopping } from '../services/shopping'
 
 const SUGGESTIONS = [
-  { icon: <LaptopIcon width={18} height={18} />, title: 'Laptop for coding', meta: 'Under ₹50,000 · 16GB RAM · 512GB SSD', prompt: STARTER_PROMPTS[0] },
-  { icon: <HeadphonesIcon width={18} height={18} />, title: 'Wireless headphones', meta: 'Under ₹3,000 · ANC · long battery', prompt: STARTER_PROMPTS[1] },
-  { icon: <PhoneIcon width={18} height={18} />, title: 'Camera smartphone', meta: 'Under ₹25,000 · 8GB RAM', prompt: STARTER_PROMPTS[2] },
+  {
+    icon: <LaptopIcon width={18} height={18} />,
+    title: 'Laptop for coding',
+    meta: 'Under ₹50,000 · 16GB RAM · 512GB SSD',
+    prompt: STARTER_PROMPTS[0],
+  },
+  {
+    icon: <HeadphonesIcon width={18} height={18} />,
+    title: 'Wireless headphones',
+    meta: 'Under ₹3,000 · ANC · long battery',
+    prompt: STARTER_PROMPTS[1],
+  },
+  {
+    icon: <PhoneIcon width={18} height={18} />,
+    title: 'Camera smartphone',
+    meta: 'Under ₹25,000 · 8GB RAM',
+    prompt: STARTER_PROMPTS[2],
+  },
 ]
 
+/** Start screen: request box and starter suggestions. */
 export default function Home() {
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
@@ -40,9 +56,12 @@ export default function Home() {
             <div className="mb-4 flex justify-center">
               <LogoMark size={36} />
             </div>
-            <h1 className="text-[28px] font-semibold leading-9 tracking-tight text-fg sm:text-[32px] sm:leading-10">What are you looking for?</h1>
+            <h1 className="text-[28px] font-semibold leading-9 tracking-tight text-fg sm:text-[32px] sm:leading-10">
+              What are you looking for?
+            </h1>
             <p className="mx-auto mt-3 max-w-[560px] text-[15px] leading-6 text-fg-2">
-              Tell CartMind what you need. I&apos;ll research products, compare options, and help you find the right fit.
+              Tell CartMind what you need. I&apos;ll research products, compare options, and help you find the right
+              fit.
             </p>
           </div>
 
@@ -59,7 +78,14 @@ export default function Home() {
 
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
             {SUGGESTIONS.map((c) => (
-              <SuggestionCard key={c.title} icon={c.icon} title={c.title} meta={c.meta} prompt={c.prompt} onPick={setQuery} />
+              <SuggestionCard
+                key={c.title}
+                icon={c.icon}
+                title={c.title}
+                meta={c.meta}
+                prompt={c.prompt}
+                onPick={setQuery}
+              />
             ))}
           </div>
         </div>

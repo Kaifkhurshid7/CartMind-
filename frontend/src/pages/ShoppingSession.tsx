@@ -20,7 +20,10 @@ import { dayLabel } from '../services/time'
 import type { Product } from '../types/product'
 import type { Comparison, Recommendation, ShoppingSession as Session } from '../types/shopping'
 
-const NO_MATCH_CHIPS = ['Increase my budget by 20% and search again', 'Change the requirement most options miss and search again']
+const NO_MATCH_CHIPS = [
+  'Increase my budget by 20% and search again',
+  'Change the requirement most options miss and search again',
+]
 
 const CHIPS = ['Why did you choose this one?', 'Show me a cheaper alternative', 'Which option has the best reviews?']
 
@@ -64,7 +67,9 @@ function RecommendationBlock({
               </ul>
             </div>
           </div>
-          {rec.product.score_breakdown && <ScoreBreakdown scores={rec.product.score_breakdown} overall={rec.product.suitability} />}
+          {rec.product.score_breakdown && (
+            <ScoreBreakdown scores={rec.product.score_breakdown} overall={rec.product.suitability} />
+          )}
           {comparison && <ProductComparison comparison={comparison} selectedId={rec.product.id} />}
           {(rec.alternatives ?? []).length > 0 && (
             <div>
@@ -88,6 +93,7 @@ function RecommendationBlock({
   )
 }
 
+/** One session: chat thread, agent activity, recommendation and approval. */
 export default function ShoppingSession() {
   const { id } = useParams()
   const prefs = useSessionPrefs()
@@ -228,7 +234,11 @@ export default function ShoppingSession() {
   )
 
   return (
-    <Shell footer={footer} title={prefs.titles[id] ?? session.query} control={{ busy, onCancel: () => void run(() => cancelSession(id)) }}>
+    <Shell
+      footer={footer}
+      title={prefs.titles[id] ?? session.query}
+      control={{ busy, onCancel: () => void run(() => cancelSession(id)) }}
+    >
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-6">
         <div className="mx-auto w-full max-w-[760px]">
           {thread.map((el, i) => (
@@ -244,7 +254,12 @@ export default function ShoppingSession() {
                     <CompactCard product={n.product} index={i} />
                     <p className="mt-1 text-xs text-amber-700">Misses: {n.fails}</p>
                     {n.product.url.startsWith('http') && (
-                      <a href={n.product.url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs text-blue-600 hover:underline">
+                      <a
+                        href={n.product.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 inline-block text-xs text-blue-600 hover:underline"
+                      >
                         View listing ↗
                       </a>
                     )}
