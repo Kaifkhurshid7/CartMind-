@@ -128,7 +128,7 @@ Phones, tablets, watches, TVs, cameras and appliances have their own rows in `BA
 Two adjustments happen before the weights are normalised to add up to 1:
 
 - **Your priorities count 2.5 times as much.** "Battery is most important" multiplies the battery weight by 2.5.
-- **A criterion is used only if every remaining product has it.** In the example no listing stated battery life, so battery was dropped and the other weights grew. This also means one listing without battery data removes battery from the whole comparison, even if you prioritised it.
+- **Missing data doesn't remove a criterion.** A criterion counts if at least half the products have data for it, or if you prioritised it and any product does. A product with no data scores 0.4 on it, and the recommendation says so. In the example no listing stated battery life, so battery was left out and the other weights grew.
 
 ### Criteria
 

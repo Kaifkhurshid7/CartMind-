@@ -123,3 +123,22 @@ def test_review_volume_breaks_equal_ratings():
     scored = score_products([few, many], req)
     assert scored[0]["id"] == "many"
     assert "confidence" in scored[0]["score_breakdown"]
+
+
+def test_one_silent_listing_does_not_remove_a_prioritised_criterion():
+    req = normalize({"category": "headphones", "budget": {"maximum": 5000}, "priorities": ["battery"]})
+    long_life = _product("long", "A", 3000, 4.3, 900, specs={"battery_hours": 60})
+    short_life = _product("short", "B", 3000, 4.3, 900, specs={"battery_hours": 15})
+    silent = _product("silent", "C", 3000, 4.3, 900)
+    scored = score_products([silent, short_life, long_life], req)
+    by_id = {p["id"]: p for p in scored}
+    assert scored[0]["id"] == "long" and "battery" in scored[0]["score_breakdown"]
+    assert by_id["silent"]["unstated"] == ["battery"] and "battery" not in by_id["silent"]["score_breakdown"]
+    assert by_id["silent"]["suitability"] < by_id["long"]["suitability"]
+
+
+def test_a_rarely_stated_criterion_is_ignored_unless_prioritised():
+    req = normalize({"category": "headphones", "budget": {"maximum": 5000}})
+    products = [_product("a", "A", 3000, 4.3, 900, specs={"battery_hours": 60})]
+    products += [_product(i, i, 3000, 4.3, 900) for i in ("b", "c")]
+    assert all("battery" not in p["score_breakdown"] and not p["unstated"] for p in score_products(products, req))
