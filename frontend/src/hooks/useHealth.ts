@@ -8,10 +8,14 @@ export interface Health {
   site: string
 }
 
+/** Polls the backend health endpoint. */
 export function useHealth() {
   const [health, setHealth] = useState<Health | null>(null)
   useEffect(() => {
-    api.get<Health>('/api/health').then((r) => setHealth(r.data)).catch(() => setHealth(null))
+    api
+      .get<Health>('/api/health')
+      .then((r) => setHealth(r.data))
+      .catch(() => setHealth(null))
   }, [])
   return health
 }
