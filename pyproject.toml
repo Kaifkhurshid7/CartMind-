@@ -1,0 +1,16 @@
+# Lint and format settings for the backend and tests:  ruff check . && ruff format .
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["frontend", "backend/browser_profile", ".github"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Model prompts, the demo catalogue and its HTML templates are content: wrapping them would change the text.
+"backend/app/llm/prompts.py" = ["E501"]
+"backend/app/store/*.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests"]
