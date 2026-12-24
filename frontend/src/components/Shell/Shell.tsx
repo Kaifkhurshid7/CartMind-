@@ -65,7 +65,13 @@ export default function Shell({ children, footer, control, title }: Props) {
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-app text-fg">
-      {drawer && <div className="fixed inset-0 z-30 bg-zinc-900/30 md:hidden" onClick={() => setDrawer(false)} aria-hidden="true" />}
+      {drawer && (
+        <div
+          className="fixed inset-0 z-30 bg-zinc-900/30 md:hidden"
+          onClick={() => setDrawer(false)}
+          aria-hidden="true"
+        />
+      )}
 
       <aside
         aria-label="Sidebar"
@@ -73,13 +79,23 @@ export default function Shell({ children, footer, control, title }: Props) {
           drawer ? 'translate-x-0' : ''
         } ${collapsed ? 'md:w-[72px]' : 'md:w-[280px]'}`}
       >
-        <Sidebar health={health} rail={rail} onToggleRail={() => setCollapsed((c) => !c)} onNavigate={() => setDrawer(false)} />
+        <Sidebar
+          health={health}
+          rail={rail}
+          onToggleRail={() => setCollapsed((c) => !c)}
+          onNavigate={() => setDrawer(false)}
+        />
       </aside>
 
       <main className="flex h-full min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-2">
-            <button className="icon-btn !h-9 !w-9 md:hidden" aria-label="Open sidebar" title="Open sidebar" onClick={() => setDrawer(true)}>
+            <button
+              className="icon-btn !h-9 !w-9 md:hidden"
+              aria-label="Open sidebar"
+              title="Open sidebar"
+              onClick={() => setDrawer(true)}
+            >
               <MenuIcon width={18} height={18} />
             </button>
             {title ? (
@@ -97,42 +113,49 @@ export default function Shell({ children, footer, control, title }: Props) {
             <Link to="/history" className="icon-btn !h-9 !w-9" aria-label="Shopping history" title="Shopping history">
               <ClockIcon width={18} height={18} />
             </Link>
-          {control && (
-            <div className="relative shrink-0">
-              <button
-                className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-[14px] text-zinc-600 transition hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/30"
-                onClick={() => setControlOpen((o) => !o)}
-                aria-haspopup="dialog"
-                aria-expanded={controlOpen}
-                aria-label="Session controls"
-              >
-                <SlidersIcon width={15} height={15} />
-                <span className="hidden sm:inline">Control</span>
-              </button>
-              <Popover open={controlOpen} onClose={closeControl} className="right-0 top-full mt-1 w-60">
-                <div className="rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg">
-                  <button
-                    disabled={!control.busy}
-                    onClick={() => {
-                      control.onCancel?.()
-                      setControlOpen(false)
-                    }}
-                    className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[14px] text-zinc-800 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:text-zinc-300 disabled:hover:bg-transparent"
-                  >
-                    <XIcon width={15} height={15} />
-                    Stop current task
-                  </button>
-                  <button onClick={copyLink} className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[14px] text-zinc-800 hover:bg-zinc-50">
-                    <LinkIcon width={15} height={15} />
-                    {copied ? 'Link copied' : 'Copy link to this chat'}
-                  </button>
-                  <Link to="/history" onClick={closeControl} className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-[14px] text-zinc-800 hover:bg-zinc-50">
-                    All searches
-                  </Link>
-                </div>
-              </Popover>
-            </div>
-          )}
+            {control && (
+              <div className="relative shrink-0">
+                <button
+                  className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-[14px] text-zinc-600 transition hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/30"
+                  onClick={() => setControlOpen((o) => !o)}
+                  aria-haspopup="dialog"
+                  aria-expanded={controlOpen}
+                  aria-label="Session controls"
+                >
+                  <SlidersIcon width={15} height={15} />
+                  <span className="hidden sm:inline">Control</span>
+                </button>
+                <Popover open={controlOpen} onClose={closeControl} className="right-0 top-full mt-1 w-60">
+                  <div className="rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg">
+                    <button
+                      disabled={!control.busy}
+                      onClick={() => {
+                        control.onCancel?.()
+                        setControlOpen(false)
+                      }}
+                      className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[14px] text-zinc-800 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:text-zinc-300 disabled:hover:bg-transparent"
+                    >
+                      <XIcon width={15} height={15} />
+                      Stop current task
+                    </button>
+                    <button
+                      onClick={copyLink}
+                      className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[14px] text-zinc-800 hover:bg-zinc-50"
+                    >
+                      <LinkIcon width={15} height={15} />
+                      {copied ? 'Link copied' : 'Copy link to this chat'}
+                    </button>
+                    <Link
+                      to="/history"
+                      onClick={closeControl}
+                      className="flex h-10 items-center gap-2.5 rounded-lg px-3 text-[14px] text-zinc-800 hover:bg-zinc-50"
+                    >
+                      All searches
+                    </Link>
+                  </div>
+                </Popover>
+              </div>
+            )}
           </div>
         </header>
 
