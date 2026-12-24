@@ -31,7 +31,11 @@ function storesLabel(site: string): string {
 }
 
 function SectionLabel({ children }: { children: string }) {
-  return <p className="animate-fade-in px-3 pb-1 pt-4 text-[12px] font-medium uppercase tracking-wider text-fg-3">{children}</p>
+  return (
+    <p className="animate-fade-in px-3 pb-1 pt-4 text-[12px] font-medium uppercase tracking-wider text-fg-3">
+      {children}
+    </p>
+  )
 }
 
 function Row({ k, v }: { k: string; v: string }) {
@@ -43,6 +47,7 @@ function Row({ k, v }: { k: string; v: string }) {
   )
 }
 
+/** Navigation, recent sessions and backend status. */
 export default function Sidebar({ health, rail, onToggleRail, onNavigate }: Props) {
   const [items, setItems] = useState<SessionSummary[]>([])
   const [search, setSearch] = useState('')
@@ -81,16 +86,30 @@ export default function Sidebar({ health, rail, onToggleRail, onNavigate }: Prop
       {/* Brand: logo, wordmark, collapse. In the rail the expand button takes its place. */}
       <div className="flex h-10 shrink-0 items-center justify-between">
         {rail ? (
-          <button className={navRowCls(false)} aria-label="Expand sidebar" title="Expand sidebar" onClick={onToggleRail}>
+          <button
+            className={navRowCls(false)}
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+            onClick={onToggleRail}
+          >
             <SidebarIcon width={18} height={18} className="shrink-0" />
           </button>
         ) : (
           <>
-            <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5 rounded-control px-1 text-[18px] font-semibold tracking-tight text-fg focus-ring">
+            <Link
+              to="/"
+              onClick={onNavigate}
+              className="flex items-center gap-2.5 rounded-control px-1 text-[18px] font-semibold tracking-tight text-fg focus-ring"
+            >
               <LogoMark size={24} />
               CartMind
             </Link>
-            <button className="icon-btn hidden !h-8 !w-8 md:inline-flex" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={onToggleRail}>
+            <button
+              className="icon-btn hidden !h-8 !w-8 md:inline-flex"
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              onClick={onToggleRail}
+            >
               <SidebarIcon width={18} height={18} />
             </button>
           </>
@@ -100,11 +119,24 @@ export default function Sidebar({ health, rail, onToggleRail, onNavigate }: Prop
       {/* Workspace */}
       {!rail && <SectionLabel>Workspace</SectionLabel>}
       <nav className={`flex flex-col gap-0.5 ${rail ? 'mt-4' : ''}`} aria-label="Workspace">
-        <NavLink to="/" end onClick={onNavigate} title="Home" aria-label="Home" className={({ isActive }) => navRowCls(isActive)}>
+        <NavLink
+          to="/"
+          end
+          onClick={onNavigate}
+          title="Home"
+          aria-label="Home"
+          className={({ isActive }) => navRowCls(isActive)}
+        >
           <HomeIcon width={18} height={18} className="shrink-0" />
           <NavLabel hidden={rail}>Home</NavLabel>
         </NavLink>
-        <NavLink to="/history" onClick={onNavigate} title="All searches" aria-label="All searches" className={({ isActive }) => navRowCls(isActive)}>
+        <NavLink
+          to="/history"
+          onClick={onNavigate}
+          title="All searches"
+          aria-label="All searches"
+          className={({ isActive }) => navRowCls(isActive)}
+        >
           <ClockIcon width={18} height={18} className="shrink-0" />
           <NavLabel hidden={rail}>All searches</NavLabel>
         </NavLink>
@@ -160,7 +192,11 @@ export default function Sidebar({ health, rail, onToggleRail, onNavigate }: Prop
 
       {/* Bottom: settings + workspace */}
       <div className="relative mt-2 shrink-0 border-t border-line-sidebar pt-3">
-        <Popover open={settingsOpen} onClose={closeSettings} className={`bottom-full mb-2 ${rail ? 'left-0 w-64' : 'inset-x-0'}`}>
+        <Popover
+          open={settingsOpen}
+          onClose={closeSettings}
+          className={`bottom-full mb-2 ${rail ? 'left-0 w-64' : 'inset-x-0'}`}
+        >
           <div className="rounded-card border border-line bg-white p-4 shadow-lg">
             <p className="text-[14px] font-semibold text-fg">{USER_NAME}</p>
             <p className="pb-2 text-[13px] text-fg-3">Shopping workspace</p>
@@ -190,7 +226,10 @@ export default function Sidebar({ health, rail, onToggleRail, onNavigate }: Prop
             {!rail && <ChevronDown width={14} height={14} className="ml-auto shrink-0 -rotate-90 text-fg-3" />}
           </button>
           <div className={`flex h-11 items-center overflow-hidden ${rail ? 'justify-center' : 'gap-3 px-3'}`}>
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-active-nav text-[11px] font-semibold text-fg-2" aria-hidden="true">
+            <span
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-active-nav text-[11px] font-semibold text-fg-2"
+              aria-hidden="true"
+            >
               {USER_NAME.charAt(0)}
             </span>
             {!rail && <span className="min-w-0 truncate text-[14px] font-medium text-fg">{USER_NAME}</span>}
