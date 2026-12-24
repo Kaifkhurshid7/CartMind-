@@ -2,12 +2,15 @@
 
 from app.config import get_settings
 from app.services import handoff, sessions
+from app.tools.amazon_tool import SOURCE as AMAZON
+from app.tools.amazon_tool import run_amazon_shopping
 from app.tools.browser_agent import shop_with_agent
-from app.tools.amazon_tool import SOURCE as AMAZON, run_amazon_shopping
 from app.tools.playwright_tool import run_shopping
 
 
 def execute_shopping(session_id: str, product: dict, accept_price_change: bool = False) -> dict:
+    """Add one product to the cart with the tool that matches its source."""
+
     def emit(step: str, message: str) -> None:
         sessions.emit_event(session_id, step, message, "done")
 

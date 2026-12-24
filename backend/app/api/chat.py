@@ -1,3 +1,5 @@
+"""Chat endpoint."""
+
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 
 from app.schemas.shopping import ChatRequest, ChatResponse
@@ -8,6 +10,7 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 @router.post("/{session_id}", response_model=ChatResponse)
 def chat(session_id: str, req: ChatRequest, background: BackgroundTasks):
+    """Classify a message and answer, re-plan, or cancel accordingly."""
     view = sessions.session_view(session_id)
     if view is None:
         raise HTTPException(404, "Session not found")
