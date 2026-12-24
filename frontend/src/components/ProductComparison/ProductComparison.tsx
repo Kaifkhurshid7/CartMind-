@@ -6,6 +6,7 @@ import { ChevronDown } from '../icons'
 const fmt = (specs: Record<string, string | number | boolean>, key: string, suffix = '') =>
   specs[key] == null ? '—' : typeof specs[key] === 'boolean' ? (specs[key] ? 'Yes' : 'No') : `${specs[key]}${suffix}`
 
+/** Side-by-side table of the shortlisted products. */
 export default function ProductComparison({ comparison, selectedId }: { comparison: Comparison; selectedId?: string }) {
   const [open, setOpen] = useState(true)
   const rows = comparison.table ?? []
@@ -22,7 +23,11 @@ export default function ProductComparison({ comparison, selectedId }: { comparis
 
   return (
     <section className="rounded-xl border border-zinc-200 bg-white" aria-label="Product comparison">
-      <button className="flex w-full items-center justify-between px-4 py-3 text-sm font-medium" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button
+        className="flex w-full items-center justify-between px-4 py-3 text-sm font-medium"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+      >
         Comparison · {rows.length} products
         <ChevronDown className={`text-zinc-400 transition ${open ? 'rotate-180' : ''}`} />
       </button>

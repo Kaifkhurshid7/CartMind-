@@ -34,6 +34,7 @@ interface Props {
   disabled?: boolean
 }
 
+/** Full product card with price, rating, key specs and an optional action button. */
 export default function ProductCard({ product, highlight, actionLabel, onAction, disabled }: Props) {
   return (
     <article
@@ -42,10 +43,15 @@ export default function ProductCard({ product, highlight, actionLabel, onAction,
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          {highlight && <span className="mb-2 inline-block rounded-md bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white">Best match</span>}
+          {highlight && (
+            <span className="mb-2 inline-block rounded-md bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-white">
+              Best match
+            </span>
+          )}
           <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-zinc-900">{product.name}</h3>
           <p className="mt-1 text-xs text-zinc-500">
-            {product.brand} · {product.rating > 0 ? `${product.rating}★ (${product.review_count.toLocaleString('en-IN')})` : 'No ratings'}
+            {product.brand} ·{' '}
+            {product.rating > 0 ? `${product.rating}★ (${product.review_count.toLocaleString('en-IN')})` : 'No ratings'}
           </p>
           <p className="mt-1.5 flex items-center gap-2 text-xs">
             {product.source && <span className="chip">{SOURCE_LABEL[product.source] ?? product.source}</span>}
@@ -58,7 +64,9 @@ export default function ProductCard({ product, highlight, actionLabel, onAction,
         </div>
         <div className="shrink-0 text-right">
           <div className="text-base font-semibold text-zinc-900">{inr(product.price)}</div>
-          {product.suitability != null && <div className="text-xs font-medium text-emerald-600">{Math.round(product.suitability)}% match</div>}
+          {product.suitability != null && (
+            <div className="text-xs font-medium text-emerald-600">{Math.round(product.suitability)}% match</div>
+          )}
         </div>
       </div>
 
@@ -105,13 +113,17 @@ export function CompactCard({
       style={{ animationDelay: `${Math.min(index, 4) * 60}ms` }}
       data-testid="compact-card"
     >
-      <div className={`${TINTS[index % TINTS.length]} min-h-[52px] px-3 py-2.5 text-[13px] font-semibold leading-snug text-zinc-800`}>
+      <div
+        className={`${TINTS[index % TINTS.length]} min-h-[52px] px-3 py-2.5 text-[13px] font-semibold leading-snug text-zinc-800`}
+      >
         <span className="line-clamp-2">{product.name}</span>
       </div>
       <div className="flex flex-1 flex-col gap-2 p-3">
         <div className="flex items-baseline justify-between">
           <span className="text-sm font-semibold text-zinc-900">{inr(product.price)}</span>
-          {product.suitability != null && <span className="text-xs font-medium text-emerald-600">{Math.round(product.suitability)}% match</span>}
+          {product.suitability != null && (
+            <span className="text-xs font-medium text-emerald-600">{Math.round(product.suitability)}% match</span>
+          )}
         </div>
         <p className="text-xs text-zinc-500">
           {product.rating > 0 ? `${product.rating}★ (${product.review_count.toLocaleString('en-IN')})` : 'No ratings'}
@@ -126,7 +138,10 @@ export function CompactCard({
             ))}
         </div>
         {actionLabel && (
-          <button className="mt-auto rounded-lg border border-zinc-200 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50" onClick={onAction}>
+          <button
+            className="mt-auto rounded-lg border border-zinc-200 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+            onClick={onAction}
+          >
             {actionLabel}
           </button>
         )}
