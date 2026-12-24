@@ -39,7 +39,8 @@ export default function ScoreBreakdown({ scores, overall }: { scores: Record<str
         <h3 className="text-[13px] font-semibold text-fg">How it scored</h3>
         {overall != null && (
           <span className="text-[13px] text-fg-3">
-            Overall match <span className="ml-1 text-[15px] font-semibold tabular-nums text-fg">{Math.round(overall)}%</span>
+            Overall match{' '}
+            <span className="ml-1 text-[15px] font-semibold tabular-nums text-fg">{Math.round(overall)}%</span>
           </span>
         )}
       </header>
@@ -57,7 +58,10 @@ export default function ScoreBreakdown({ scores, overall }: { scores: Record<str
                 <span className="tabular-nums">{Math.round(value)}</span>
                 <span className="ml-1.5 text-fg-3">{t.word}</span>
               </span>
-              <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-hover sm:order-2 sm:col-span-1" role="presentation">
+              <div
+                className="col-span-2 h-1.5 overflow-hidden rounded-full bg-hover sm:order-2 sm:col-span-1"
+                role="presentation"
+              >
                 <div
                   className={`h-full rounded-full transition-[width] duration-base ${t.bar}`}
                   style={{ width: `${Math.max(0, Math.min(100, value))}%` }}

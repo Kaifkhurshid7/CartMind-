@@ -18,7 +18,17 @@ const select =
   'h-10 rounded-control border border-line bg-white px-3 text-[14px] text-fg outline-none transition-colors duration-fast hover:border-line-strong focus:border-line-strong focus:ring-2 focus:ring-primary/10'
 
 /** Search, status filter and sort controls on one wrapping row. */
-export default function HistoryToolbar({ search, onSearch, status, statusOptions, onStatus, sort, onSort, filtersActive, onClear }: Props) {
+export default function HistoryToolbar({
+  search,
+  onSearch,
+  status,
+  statusOptions,
+  onStatus,
+  sort,
+  onSort,
+  filtersActive,
+  onClear,
+}: Props) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-control border border-line bg-white px-3 text-fg-3 transition-colors duration-fast focus-within:border-line-strong focus-within:ring-2 focus-within:ring-primary/10">
@@ -31,7 +41,12 @@ export default function HistoryToolbar({ search, onSearch, status, statusOptions
           className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-placeholder"
         />
       </label>
-      <select className={select} value={status} onChange={(e) => onStatus(e.target.value)} aria-label="Filter by status">
+      <select
+        className={select}
+        value={status}
+        onChange={(e) => onStatus(e.target.value)}
+        aria-label="Filter by status"
+      >
         <option value="all">All statuses</option>
         {statusOptions.map((s) => (
           <option key={s} value={s}>
@@ -39,7 +54,12 @@ export default function HistoryToolbar({ search, onSearch, status, statusOptions
           </option>
         ))}
       </select>
-      <select className={select} value={sort} onChange={(e) => onSort(e.target.value as SortKey)} aria-label="Sort sessions">
+      <select
+        className={select}
+        value={sort}
+        onChange={(e) => onSort(e.target.value as SortKey)}
+        aria-label="Sort sessions"
+      >
         <option value="recent">Most recent</option>
         <option value="oldest">Oldest first</option>
         <option value="alpha">Alphabetical</option>
