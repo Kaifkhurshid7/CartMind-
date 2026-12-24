@@ -31,6 +31,7 @@ os.environ.update(
     GEMINI_API_KEY_2="",
     GEMINI_API_KEY_3="",
     GROQ_API_KEY="",
+    GROQ_API_KEY_2="",
 )
 
 import httpx  # noqa: E402
