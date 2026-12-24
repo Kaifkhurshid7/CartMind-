@@ -1,3 +1,5 @@
+"""Session endpoints: start, read, approve, continue and cancel."""
+
 import asyncio
 import json
 
@@ -12,6 +14,7 @@ router = APIRouter(prefix="/api/shopping", tags=["shopping"])
 
 
 def _view(session_id: str) -> dict:
+    """The session as the UI sees it, or 404."""
     view = sessions.session_view(session_id)
     if view is None:
         raise HTTPException(404, "Session not found")
@@ -20,6 +23,7 @@ def _view(session_id: str) -> dict:
 
 @router.post("/start", response_model=StartResponse)
 def start(req: StartRequest, background: BackgroundTasks):
+    """Create a session and run the agent in the background."""
     session_id = sessions.create_session(req.query.strip())
     sessions.append_message(session_id, "user", req.query.strip())
     background.add_task(runner.start_run, session_id, req.query.strip())
@@ -28,22 +32,26 @@ def start(req: StartRequest, background: BackgroundTasks):
 
 @router.get("/sessions")
 def history():
+    """Recent sessions, newest first."""
     return sessions.list_sessions()
 
 
 @router.get("/{session_id}", response_model=SessionOut)
 def get_session(session_id: str):
+    """Everything about one session."""
     return _view(session_id)
 
 
 @router.get("/{session_id}/status", response_model=StatusResponse)
 def status(session_id: str):
+    """Status and current step only."""
     v = _view(session_id)
     return StatusResponse(session_id=session_id, status=v["status"], current_step=v["current_step"], error=v["error"])
 
 
 @router.get("/{session_id}/recommendations")
 def recommendations(session_id: str):
+    """The recommendation, alternatives and comparison."""
     v = _view(session_id)
     rec = v["recommendation"]
     return {
@@ -75,7 +83,8 @@ async def events(session_id: str):
             if snapshot != last_status:
                 last_status = snapshot
                 if view:
-                    yield f"event: status\ndata: {json.dumps({'status': view['status'], 'current_step': view['current_step']})}\n\n"
+                    data = {"status": view["status"], "current_step": view["current_step"]}
+                    yield f"event: status\ndata: {json.dumps(data)}\n\n"
             idle = 0 if new else idle + 1
             if idle and idle % 30 == 0:
                 yield ": keepalive\n\n"
@@ -88,14 +97,16 @@ async def events(session_id: str):
 
 @router.post("/{session_id}/approve")
 def approve(session_id: str, req: ApproveRequest, background: BackgroundTasks):
+    """Answer a pending approval or price change."""
     v = _view(session_id)
     if v["status"] not in runner.WAITING_STATUSES:
         raise HTTPException(409, f"Nothing is waiting for approval (status: {v['status']})")
     if not req.approved:
         background.add_task(runner.cancel, session_id)
         return {"session_id": session_id, "status": "cancelling"}
-    # Flip status immediately so a double click can't resume the graph twice.
-    sessions.update_session(session_id, status="executing", current_step="shopping")
+    # Check and flip the status in one statement so two simultaneous approvals can't both resume the graph.
+    if not sessions.claim_status(session_id, runner.WAITING_STATUSES, status="executing", current_step="shopping"):
+        raise HTTPException(409, "This approval has already been handled.")
     background.add_task(
         runner.resume_run,
         session_id,
@@ -124,6 +135,7 @@ def continue_after_user_action(session_id: str):
 
 @router.post("/{session_id}/cancel")
 def cancel(session_id: str, background: BackgroundTasks):
+    """Stop a session at any stage."""
     v = _view(session_id)
     if v["status"] in sessions.TERMINAL_STATUSES:
         return {"session_id": session_id, "status": v["status"]}
