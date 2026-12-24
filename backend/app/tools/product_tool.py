@@ -1,3 +1,5 @@
+"""LangChain tool for product details."""
+
 from langchain_core.tools import tool
 
 from app.store import catalog
