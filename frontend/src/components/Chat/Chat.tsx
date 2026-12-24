@@ -83,7 +83,12 @@ export function AgentMessage({
         <LogoMark size={24} />
         <div className="flex items-center gap-1">
           <span className="mr-1 hidden text-xs text-zinc-400 group-hover:inline">{at ? timeAgo(at) : ''}</span>
-          <button className="icon-btn" aria-label={open ? 'Collapse message' : 'Expand message'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <button
+            className="icon-btn"
+            aria-label={open ? 'Collapse message' : 'Expand message'}
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+          >
             <ChevronDown className={`transition ${open ? '' : '-rotate-90'}`} />
           </button>
         </div>
@@ -125,7 +130,11 @@ export function AgentMessage({
             >
               {vote === 'down' ? <FilledThumb down /> : <ThumbDown />}
             </button>
-            {vote && <span className="ml-1 text-xs text-zinc-500" aria-live="polite">Thanks for the feedback</span>}
+            {vote && (
+              <span className="ml-1 text-xs text-zinc-500" aria-live="polite">
+                Thanks for the feedback
+              </span>
+            )}
             <button className="icon-btn !h-8 !w-8" aria-label="Copy response" title="Copy response" onClick={copy}>
               {copied ? <CheckIcon /> : <CopyIcon />}
             </button>

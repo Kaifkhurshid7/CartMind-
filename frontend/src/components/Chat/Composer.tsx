@@ -17,7 +17,16 @@ interface Props {
 }
 
 /** Rounded message box with a prompt library, prompt improver and a round send button. */
-export default function Composer({ value, onChange, onSubmit, prompts, placeholder, disabled, sending, autoFocus }: Props) {
+export default function Composer({
+  value,
+  onChange,
+  onSubmit,
+  prompts,
+  placeholder,
+  disabled,
+  sending,
+  autoFocus,
+}: Props) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const [library, setLibrary] = useState(false)
   const [listMax, setListMax] = useState(256)
@@ -69,7 +78,11 @@ export default function Composer({ value, onChange, onSubmit, prompts, placehold
   }
 
   return (
-    <form ref={formRef} onSubmit={submit} className="relative rounded-card border border-line bg-white p-3 shadow-composer transition-colors duration-fast focus-within:border-line-strong focus-within:ring-2 focus-within:ring-primary/5">
+    <form
+      ref={formRef}
+      onSubmit={submit}
+      className="relative rounded-card border border-line bg-white p-3 shadow-composer transition-colors duration-fast focus-within:border-line-strong focus-within:ring-2 focus-within:ring-primary/5"
+    >
       <Popover open={library} onClose={closeLibrary} className="bottom-full left-0 mb-2">
         <PromptLibrary
           prompts={prompts}
@@ -103,7 +116,9 @@ export default function Composer({ value, onChange, onSubmit, prompts, placehold
             aria-haspopup="dialog"
             aria-expanded={library}
             className={`inline-flex items-center gap-2 rounded-control border px-3 py-1.5 text-[13px] font-medium transition-colors duration-fast focus-ring ${
-              library ? 'border-line-strong bg-hover text-fg' : 'border-line bg-white text-fg-2 hover:bg-hover hover:text-fg'
+              library
+                ? 'border-line-strong bg-hover text-fg'
+                : 'border-line bg-white text-fg-2 hover:bg-hover hover:text-fg'
             }`}
           >
             <ListIcon width={15} height={15} />
@@ -128,7 +143,11 @@ export default function Composer({ value, onChange, onSubmit, prompts, placehold
           <ArrowUp width={18} height={18} />
         </button>
       </div>
-      {note && <p className="mt-2 px-1 text-xs text-fg-3" role="status">{note}</p>}
+      {note && (
+        <p className="mt-2 px-1 text-xs text-fg-3" role="status">
+          {note}
+        </p>
+      )}
     </form>
   )
 }
