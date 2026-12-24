@@ -1,3 +1,5 @@
+"""Every prompt sent to the model. Placeholders are filled with `str.format`."""
+
 SYSTEM = (
     "You are CartMind, an autonomous AI shopping assistant for Indian shoppers. Prices are in INR (₹). "
     "Be concise, concrete and honest. Only use facts present in the provided data; never invent specs, prices or reviews."
