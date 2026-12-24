@@ -19,9 +19,9 @@ def request_user_action(session_id: str, message: str, timeout: float) -> bool:
     with _lock:
         _events[session_id] = event
         _aborted.discard(session_id)
-    sessions.update_session(session_id, status="waiting_for_user", current_step="user_action", user_prompt=message)
-    sessions.emit_event(session_id, "user_action", message, "waiting")
     try:
+        sessions.update_session(session_id, status="waiting_for_user", current_step="user_action", user_prompt=message)
+        sessions.emit_event(session_id, "user_action", message, "waiting")
         signalled = event.wait(timeout)
     finally:
         with _lock:
@@ -33,11 +33,13 @@ def request_user_action(session_id: str, message: str, timeout: float) -> bool:
 
 
 def is_waiting(session_id: str) -> bool:
+    """Whether the session is paused for a manual step."""
     with _lock:
         return session_id in _events
 
 
 def resume(session_id: str) -> bool:
+    """The user finished the step. False if nothing was waiting."""
     with _lock:
         event = _events.get(session_id)
     if event is None:
@@ -47,6 +49,7 @@ def resume(session_id: str) -> bool:
 
 
 def abort(session_id: str) -> bool:
+    """The user cancelled during the step. False if nothing was waiting."""
     with _lock:
         event = _events.get(session_id)
         if event is None:

@@ -3,10 +3,11 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.database.database import SessionLocal
 from app.database.models import AgentEvent, Product, ShoppingSession
+from app.services.cancellation import guarded
 from app.utils.helpers import new_session_id
 
 # Statuses that mean the agent is not going to do anything further without the user.
@@ -14,6 +15,7 @@ TERMINAL_STATUSES = {"completed", "cancelled", "failed", "no_results", "needs_cl
 
 
 def create_session(query: str) -> str:
+    """Insert a new session and return its id."""
     session_id = new_session_id()
     with SessionLocal() as db:
         db.add(ShoppingSession(id=session_id, user_query=query, state={"run": 0, "messages": []}))
@@ -22,24 +24,33 @@ def create_session(query: str) -> str:
 
 
 def fail_interrupted() -> int:
-    """Mark runs that were in flight when the server stopped as failed (their worker thread no longer exists)."""
-    in_flight = ("started", "running", "executing")
+    """Mark runs that were in flight when the server stopped as failed (their worker thread no longer exists).
+
+    `waiting_for_user` counts as in flight: a hand-off blocks a worker thread, so nothing is left to continue.
+    Approval pauses are different; they live in the graph checkpoint and can still be answered.
+    """
+    in_flight = ("started", "running", "executing", "waiting_for_user")
     count = 0
     with SessionLocal() as db:
         for row in db.scalars(select(ShoppingSession).where(ShoppingSession.status.in_(in_flight))).all():
             row.status = "failed"
             row.current_step = "interrupted"
-            row.state = {**(row.state or {}), "error": "The server restarted while this search was running. Please start it again."}
+            row.state = {
+                **(row.state or {}),
+                "error": "The server restarted while this search was running. Please start it again.",
+            }
             count += 1
         db.commit()
     return count
 
 
 def session_exists(session_id: str) -> bool:
+    """Whether the id is known."""
     with SessionLocal() as db:
         return db.get(ShoppingSession, session_id) is not None
 
 
+@guarded
 def update_session(
     session_id: str,
     *,
@@ -48,6 +59,7 @@ def update_session(
     requirements: dict | None = None,
     **state_fields: Any,
 ) -> None:
+    """Change columns and merge `state_fields` into the state blob."""
     with SessionLocal() as db:
         row = db.get(ShoppingSession, session_id)
         if row is None:
@@ -63,13 +75,28 @@ def update_session(
         db.commit()
 
 
+def claim_status(session_id: str, expected: tuple[str, ...], *, status: str, current_step: str) -> bool:
+    """Atomically move a session out of one of the `expected` statuses. False if another request got there first."""
+    with SessionLocal() as db:
+        result = db.execute(
+            update(ShoppingSession)
+            .where(ShoppingSession.id == session_id, ShoppingSession.status.in_(expected))
+            .values(status=status, current_step=current_step)
+        )
+        db.commit()
+        return result.rowcount == 1
+
+
 def get_state_value(session_id: str, key: str, default: Any = None) -> Any:
+    """One entry from the state blob."""
     with SessionLocal() as db:
         row = db.get(ShoppingSession, session_id)
         return (row.state or {}).get(key, default) if row else default
 
 
+@guarded
 def append_message(session_id: str, role: str, content: str, meta: dict | None = None) -> None:
+    """Add a chat message."""
     with SessionLocal() as db:
         row = db.get(ShoppingSession, session_id)
         if row is None:
@@ -83,16 +110,21 @@ def append_message(session_id: str, role: str, content: str, meta: dict | None =
         db.commit()
 
 
+@guarded
 def emit_event(session_id: str, step: str, message: str, status: str = "done") -> None:
+    """Add an activity log entry."""
     with SessionLocal() as db:
         db.add(AgentEvent(session_id=session_id, step=step, message=message, status=status))
         db.commit()
 
 
 def list_events(session_id: str, after_id: int = 0) -> list[dict]:
+    """Activity entries newer than `after_id`."""
     with SessionLocal() as db:
         rows = db.scalars(
-            select(AgentEvent).where(AgentEvent.session_id == session_id, AgentEvent.id > after_id).order_by(AgentEvent.id)
+            select(AgentEvent)
+            .where(AgentEvent.session_id == session_id, AgentEvent.id > after_id)
+            .order_by(AgentEvent.id)
         ).all()
         return [
             {
@@ -107,7 +139,9 @@ def list_events(session_id: str, after_id: int = 0) -> list[dict]:
         ]
 
 
+@guarded
 def save_products(session_id: str, products: list[dict], shortlisted_ids: set[str] | None = None) -> None:
+    """Store the candidates found."""
     shortlisted_ids = shortlisted_ids or set()
     with SessionLocal() as db:
         for p in products:
@@ -128,7 +162,9 @@ def save_products(session_id: str, products: list[dict], shortlisted_ids: set[st
         db.commit()
 
 
+@guarded
 def clear_products(session_id: str) -> None:
+    """Delete the session's stored candidates."""
     with SessionLocal() as db:
         for row in db.scalars(select(Product).where(Product.session_id == session_id)).all():
             db.delete(row)
@@ -136,6 +172,7 @@ def clear_products(session_id: str) -> None:
 
 
 def session_view(session_id: str) -> dict | None:
+    """The session as returned by the API, or None."""
     with SessionLocal() as db:
         row = db.get(ShoppingSession, session_id)
         if row is None:
@@ -165,6 +202,7 @@ def session_view(session_id: str) -> dict | None:
 
 
 def list_sessions(limit: int = 50) -> list[dict]:
+    """Summaries for the history page."""
     with SessionLocal() as db:
         rows = db.scalars(select(ShoppingSession).order_by(ShoppingSession.created_at.desc()).limit(limit)).all()
         out = []
