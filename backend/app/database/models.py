@@ -1,3 +1,5 @@
+"""Database tables."""
+
 from datetime import datetime, timezone
 
 from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
@@ -7,10 +9,13 @@ from app.database.database import Base
 
 
 def _now() -> datetime:
+    """Current time in UTC."""
     return datetime.now(timezone.utc)
 
 
 class ShoppingSession(Base):
+    """One shopping request and everything the UI shows about it."""
+
     __tablename__ = "shopping_sessions"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -25,6 +30,8 @@ class ShoppingSession(Base):
 
 
 class Product(Base):
+    """A candidate found for a session."""
+
     __tablename__ = "products"
 
     pk: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -41,6 +48,8 @@ class Product(Base):
 
 
 class AgentEvent(Base):
+    """One line of the activity log."""
+
     __tablename__ = "agent_events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
