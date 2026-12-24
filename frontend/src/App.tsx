@@ -3,6 +3,7 @@ import History from './pages/History'
 import Home from './pages/Home'
 import ShoppingSession from './pages/ShoppingSession'
 
+/** Route table. */
 export default function App() {
   return (
     <Routes>

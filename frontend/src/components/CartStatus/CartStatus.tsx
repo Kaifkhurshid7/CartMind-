@@ -2,6 +2,7 @@ import { inr } from '../../services/shopping'
 import { CheckIcon, ExternalIcon, XIcon } from '../icons'
 import type { ShoppingSession } from '../../types/shopping'
 
+/** Outcome of a finished session: added to cart, cancelled or failed. */
 export default function CartStatus({ session }: { session: ShoppingSession }) {
   const { status, cart_state: cart } = session
 
@@ -10,7 +11,10 @@ export default function CartStatus({ session }: { session: ShoppingSession }) {
     const total = cart.total ?? items.reduce((sum, i) => sum + (i.price ?? 0), 0)
 
     return (
-      <section className="animate-fade-up overflow-hidden rounded-card border border-line bg-white shadow-soft" data-testid="cart-success">
+      <section
+        className="animate-fade-up overflow-hidden rounded-card border border-line bg-white shadow-soft"
+        data-testid="cart-success"
+      >
         <header className="flex items-center gap-3 border-b border-line px-5 py-4">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-700">
             <CheckIcon width={16} height={16} strokeWidth={2.4} />
@@ -51,13 +55,19 @@ export default function CartStatus({ session }: { session: ShoppingSession }) {
     const cancelled = status === 'cancelled'
     return (
       <section className="animate-fade-up flex items-start gap-3 rounded-card border border-line bg-white px-5 py-4 shadow-soft">
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${cancelled ? 'bg-zinc-100 text-zinc-600' : 'bg-rose-50 text-rose-700'}`}>
+        <span
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${cancelled ? 'bg-zinc-100 text-zinc-600' : 'bg-rose-50 text-rose-700'}`}
+        >
           <XIcon width={16} height={16} strokeWidth={2.4} />
         </span>
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold leading-5 text-fg">{cancelled ? 'Cancelled' : 'Could not complete'}</h2>
+          <h2 className="text-[15px] font-semibold leading-5 text-fg">
+            {cancelled ? 'Cancelled' : 'Could not complete'}
+          </h2>
           <p className="mt-0.5 break-words text-[13px] leading-5 text-fg-2">
-            {cancelled ? 'Nothing was added to your cart.' : (session.error ?? 'Something went wrong.')}
+            {cancelled
+              ? (session.error ?? 'Nothing was added to your cart.')
+              : (session.error ?? 'Something went wrong.')}
           </p>
         </div>
       </section>
