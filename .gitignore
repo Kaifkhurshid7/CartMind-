@@ -65,3 +65,12 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 *.swp
+
+# ---- Test / coverage output ----
+coverage/
+coverage.xml
+.coverage.*
+
+# ---- Local editor and tool state ----
+.github/modernize/
+.claude/settings.local.json
