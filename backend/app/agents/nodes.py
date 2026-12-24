@@ -6,20 +6,20 @@ from app.agents import approval, comparison, recommendation, replanning, require
 from app.agents.state import ShoppingState
 from app.config import get_settings
 from app.llm import prompts
-from app.llm.gemini import get_llm
-from app.services import sessions
-from app.llm.gemini import LLMUnavailable
-from app.services import handoff
+from app.llm.gemini import LLMUnavailable, get_llm
+from app.services import cancellation, handoff, sessions
 from app.tools import amazon_tool
 from app.tools.amazon_tool import LiveSiteError
 from app.utils.helpers import format_inr
 
 
 def _emit(state: ShoppingState, step: str, message: str, status: str = "done") -> None:
+    """Add a line to the session's activity log."""
     sessions.emit_event(state["session_id"], step, message, status)
 
 
 def _product(state: ShoppingState, product_id: str | None) -> dict | None:
+    """The shortlisted product with this id, or None."""
     return next((p for p in state.get("shortlisted_products", []) if p["id"] == product_id), None)
 
 
@@ -27,6 +27,7 @@ def _product(state: ShoppingState, product_id: str | None) -> dict | None:
 
 
 def requirement_node(state: ShoppingState) -> dict:
+    """Extract requirements from the request, or merge a refinement into the existing ones."""
     sid = state["session_id"]
     sessions.update_session(sid, status="running", current_step="requirements", error=None)
     if state.get("refinement") and state.get("requirements"):
@@ -49,6 +50,7 @@ def requirement_node(state: ShoppingState) -> dict:
 
 
 def validate_node(state: ShoppingState) -> dict:
+    """Stop and ask for clarification when the product to buy is unknown."""
     ok, message = requirements.validate(state["requirements"])
     if ok:
         return {"error": None}
@@ -60,6 +62,7 @@ def validate_node(state: ShoppingState) -> dict:
 
 
 def route_after_validate(state: ShoppingState) -> str:
+    """Continue to research only if validation passed."""
     return "research" if not state.get("error") else "end"
 
 
@@ -67,10 +70,15 @@ def route_after_validate(state: ShoppingState) -> str:
 
 
 def research_node(state: ShoppingState) -> dict:
+    """Collect candidate products, handling cancellation and site failures."""
     sid = state["session_id"]
     sessions.update_session(sid, current_step="research")
     mode = get_settings().shopping_mode
-    _emit(state, "research", {"agent": "Starting the browsing agent", "live": "Searching Amazon.in"}.get(mode, "Searching products"))
+    _emit(
+        state,
+        "research",
+        {"agent": "Starting the browsing agent", "live": "Searching Amazon.in"}.get(mode, "Searching products"),
+    )
 
     def ask_user(message: str) -> bool:
         return handoff.request_user_action(sid, message, get_settings().user_action_timeout)
@@ -82,7 +90,12 @@ def research_node(state: ShoppingState) -> dict:
         try:
             results = research.research(state["requirements"], emit=emit, ask_user=ask_user)
         except LLMUnavailable:
-            _emit(state, "research", "No AI model configured for the browsing agent, using scripted Amazon.in search", "error")
+            _emit(
+                state,
+                "research",
+                "No AI model configured for the browsing agent, using scripted Amazon.in search",
+                "error",
+            )
             results = amazon_tool.search_amazon(state["requirements"], emit)
     except research.AgentCancelled:
         _emit(state, "research", "Cancelled", "error")
@@ -99,10 +112,12 @@ def research_node(state: ShoppingState) -> dict:
 
 
 def route_after_research(state: ShoppingState) -> str:
+    """End on error, otherwise filter the results."""
     return "end" if state.get("error") else "filter"
 
 
 def filter_node(state: ShoppingState) -> dict:
+    """Apply mandatory requirements and save the candidates."""
     sid = state["session_id"]
     kept, rejected = research.filter_products(state["search_results"], state["requirements"])
     sessions.clear_products(sid)
@@ -113,6 +128,7 @@ def filter_node(state: ShoppingState) -> dict:
 
 
 def route_after_filter(state: ShoppingState) -> str:
+    """Compare what survived, or look for near-misses if nothing did."""
     return "compare" if state["shortlisted_products"] else "replan"
 
 
@@ -121,7 +137,9 @@ def replanning_node(state: ShoppingState) -> dict:
     sid = state["session_id"]
     near = replanning.near_misses(state["search_results"], state["requirements"])
     if near:
-        lines = "; ".join(f"{n['product']['name']} ({format_inr(n['product']['price'])}) misses only: {n['fails']}" for n in near)
+        lines = "; ".join(
+            f"{n['product']['name']} ({format_inr(n['product']['price'])}) misses only: {n['fails']}" for n in near
+        )
         message = f"No product meets every requirement. Closest options: {lines}. Want me to relax that requirement?"
     elif state.get("rejected_products"):
         rejected = state["rejected_products"]
@@ -132,11 +150,18 @@ def replanning_node(state: ShoppingState) -> dict:
             f"Why: {detail}{more}. You can relax a requirement or raise the budget and I will search again."
         )
     else:
-        message = "I couldn't find any products for that request. Try rewording it or searching for something more specific."
+        message = (
+            "I couldn't find any products for that request. Try rewording it or searching for something more specific."
+        )
     _emit(state, "research", "No exact matches found", "error")
     sessions.update_session(
-        sid, status="no_results", current_step="replan", near_misses=near, shortlisted_products=[],
-        comparison={}, recommendation={},
+        sid,
+        status="no_results",
+        current_step="replan",
+        near_misses=near,
+        shortlisted_products=[],
+        comparison={},
+        recommendation={},
     )
     sessions.append_message(sid, "assistant", message)
     return {"near_misses": near, "current_step": "replan"}
@@ -146,15 +171,19 @@ def replanning_node(state: ShoppingState) -> dict:
 
 
 def comparison_node(state: ShoppingState) -> dict:
+    """Score, rank and summarise the shortlist."""
     sid = state["session_id"]
     _emit(state, "compare", f"Comparing {len(state['shortlisted_products'])} products")
-    scored = comparison.score_products(state["shortlisted_products"], state["requirements"])[: get_settings().agent_max_products]
+    scored = comparison.score_products(state["shortlisted_products"], state["requirements"])[
+        : get_settings().agent_max_products
+    ]
     table = comparison.build_comparison(scored, state["requirements"])
     sessions.update_session(sid, current_step="compare", shortlisted_products=scored, comparison=table)
     return {"shortlisted_products": scored, "comparison": table, "current_step": "compare"}
 
 
 def review_node(state: ShoppingState) -> dict:
+    """Summarise reviews for the top products."""
     sid = state["session_id"]
     _emit(state, "reviews", "Analyzing reviews")
     top = state["shortlisted_products"][:5]
@@ -164,6 +193,7 @@ def review_node(state: ShoppingState) -> dict:
 
 
 def select_node(state: ShoppingState) -> dict:
+    """Pick the best-ranked product that has not been excluded."""
     excluded = set(state.get("excluded_ids", []))
     choice = next((p for p in state["shortlisted_products"] if p["id"] not in excluded), None)
     if choice is None:
@@ -178,16 +208,20 @@ def select_node(state: ShoppingState) -> dict:
 
 
 def route_after_select(state: ShoppingState) -> str:
+    """Recommend the selection, or end when nothing is left."""
     return "recommend" if state.get("selected_product_id") else "end"
 
 
 def recommendation_node(state: ShoppingState) -> dict:
+    """Build the recommendation and post it to the chat."""
     sid = state["session_id"]
     selected = _product(state, state["selected_product_id"])
     rec = recommendation.build_recommendation(selected, state["shortlisted_products"], state["requirements"])
     sessions.update_session(sid, current_step="recommend", recommendation=rec, cart_state={}, error=None)
     sessions.append_message(
-        sid, "assistant", f"{rec['summary']} {rec['alternative_note']}".strip(),
+        sid,
+        "assistant",
+        f"{rec['summary']} {rec['alternative_note']}".strip(),
         meta={"type": "recommendation", "recommendation": rec, "comparison": state.get("comparison", {})},
     )
     _emit(state, "recommend", "Recommendation ready")
@@ -198,6 +232,7 @@ def recommendation_node(state: ShoppingState) -> dict:
 
 
 def approval_request_node(state: ShoppingState) -> dict:
+    """Mark the session as waiting; separate from the interrupt so it runs only once."""
     sid = state["session_id"]
     sessions.update_session(sid, status="waiting_for_approval", current_step="approval")
     _emit(state, "approval", "Waiting for your approval", "waiting")
@@ -205,6 +240,7 @@ def approval_request_node(state: ShoppingState) -> dict:
 
 
 def approval_node(state: ShoppingState) -> dict:
+    """Pause until the user approves or declines, possibly choosing an alternative."""
     product = _product(state, state["selected_product_id"])
     answer = interrupt(approval.approval_request(product))  # graph pauses here until the user decides
     approved, product_id = approval.parse_approval(answer, state["selected_product_id"])
@@ -223,10 +259,12 @@ def approval_node(state: ShoppingState) -> dict:
 
 
 def route_after_approval(state: ShoppingState) -> str:
+    """Shop only on explicit approval."""
     return "shop" if state.get("user_approval") else "cancel"
 
 
 def cancel_node(state: ShoppingState) -> dict:
+    """Record a declined approval."""
     sid = state["session_id"]
     sessions.update_session(sid, status="cancelled", current_step="cancelled")
     _emit(state, "approval", "Cancelled — nothing was added to your cart", "error")
@@ -238,48 +276,67 @@ def cancel_node(state: ShoppingState) -> dict:
 
 
 def _explain(error: str, product: dict) -> str:
+    """A friendly version of a shopping error, or the raw error without a model."""
     try:
-        return get_llm().invoke(
-            prompts.EXPLAIN_ERROR.format(error=error, product=product["name"]), system=prompts.SYSTEM
-        ).strip()
+        return (
+            get_llm()
+            .invoke(prompts.EXPLAIN_ERROR.format(error=error, product=product["name"]), system=prompts.SYSTEM)
+            .strip()
+        )
     except Exception:  # noqa: BLE001
         return error
 
 
 def shopping_node(state: ShoppingState) -> dict:
+    """Add the approved product to the cart and record the outcome."""
     sid = state["session_id"]
     product = _product(state, state["selected_product_id"])
     sessions.update_session(sid, status="executing", current_step="shopping")
     _emit(state, "browser", "Starting shopping agent")
     result = shopping.execute_shopping(sid, product, accept_price_change=bool(state.get("price_confirmed")))
+    if not result["ok"] and cancellation.end_attempt():  # the user tried to cancel during the click, and it failed
+        result = {**result, "code": "cancelled"}
     code = result["code"]
 
     if result["ok"]:
-        message = f"{product['name']} has been added to your cart. I stopped before payment — you can check out yourself."
+        message = (
+            f"{product['name']} has been added to your cart. I stopped before payment — you can check out yourself."
+        )
         if (result.get("cart_state") or {}).get("signed_in") is False:
             message += (
-                " Note: you were not signed in to Amazon in the CartMind browser window, so this went into a guest cart "
+                " Note: you were not signed in to Amazon in the CartMind browser window, so this went "
+                "into a guest cart "
                 "that only exists in that window. Run `python login.py` in the backend folder, sign in to Amazon, "
                 "then add it again to see it in your account's cart."
             )
         sessions.update_session(
-            sid, status="completed", current_step="done", cart_state=result["cart_state"],
-            browser_state=result["browser_state"], error=None,
+            sid,
+            status="completed",
+            current_step="done",
+            cart_state=result["cart_state"],
+            browser_state=result["browser_state"],
+            error=None,
         )
         sessions.append_message(sid, "assistant", message)
         _emit(state, "done", "Product successfully added to cart")
     elif code == "cancelled":
         _emit(state, "browser", "Cancelled", "error")
-        sessions.update_session(sid, status="cancelled", current_step="cancelled")
-        sessions.append_message(sid, "assistant", "Cancelled. Nothing was added to your cart.")
+        warning = cancellation.MAYBE_IN_CART if cancellation.cart_was_clicked() else None
+        sessions.update_session(sid, status="cancelled", current_step="cancelled", error=warning)
+        sessions.append_message(sid, "assistant", warning or "Cancelled. Nothing was added to your cart.")
     else:
         _emit(state, "browser", result["message"], "error")
         sessions.update_session(sid, browser_state=result["browser_state"])
-    return {"shopping_result": result, "browser_state": result["browser_state"], "cart_state": result["cart_state"],
-            "current_step": "shopping"}
+    return {
+        "shopping_result": result,
+        "browser_state": result["browser_state"],
+        "cart_state": result["cart_state"],
+        "current_step": "shopping",
+    }
 
 
 def route_after_shopping(state: ShoppingState) -> str:
+    """Choose the next step from the shopping result code."""
     code = state["shopping_result"]["code"]
     if code in ("added", "cancelled"):
         return "end"
@@ -291,6 +348,7 @@ def route_after_shopping(state: ShoppingState) -> str:
 
 
 def failed_node(state: ShoppingState) -> dict:
+    """Report an unrecoverable shopping failure."""
     sid = state["session_id"]
     result = state["shopping_result"]
     message = _explain(result["message"], _product(state, state["selected_product_id"]))
@@ -313,6 +371,7 @@ def fallback_node(state: ShoppingState) -> dict:
 
 
 def price_change_request_node(state: ShoppingState) -> dict:
+    """Tell the user the price changed."""
     sid = state["session_id"]
     product = _product(state, state["selected_product_id"])
     new_price = state["shopping_result"]["observed_price"]
@@ -321,7 +380,9 @@ def price_change_request_node(state: ShoppingState) -> dict:
         "Do you still want me to continue?"
     )
     sessions.update_session(
-        sid, status="price_changed", current_step="price_change",
+        sid,
+        status="price_changed",
+        current_step="price_change",
         price_change={"old": product["price"], "new": new_price},
     )
     sessions.append_message(sid, "assistant", message)
@@ -330,6 +391,7 @@ def price_change_request_node(state: ShoppingState) -> dict:
 
 
 def price_confirm_node(state: ShoppingState) -> dict:
+    """Pause until the user accepts or rejects the new price."""
     product = _product(state, state["selected_product_id"])
     answer = interrupt(
         approval.price_confirmation_request(product, product["price"], state["shopping_result"]["observed_price"])
@@ -341,5 +403,5 @@ def price_confirm_node(state: ShoppingState) -> dict:
 
 
 def route_after_price_confirm(state: ShoppingState) -> str:
+    """Retry shopping if accepted, otherwise cancel."""
     return "shop" if state.get("user_approval") else "cancel"
-
