@@ -952,7 +952,6 @@ Example:
 
 ```python
 class ShoppingState(TypedDict):
-
     session_id: str
 
     user_query: str
