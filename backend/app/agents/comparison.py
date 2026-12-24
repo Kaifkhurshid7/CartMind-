@@ -65,6 +65,8 @@ BASE_WEIGHTS.update(
     }
 )
 DEFAULT_WEIGHTS = {"rating": 0.4, "value": 0.4, "confidence": 0.2}
+# Score for a criterion a listing says nothing about (same as an unrated product): not knowing is not a strength.
+UNKNOWN_SCORE = 0.4
 
 # Free-text categories (anything outside laptop/phone/headphones) are mapped to a scoring family by keyword.
 FAMILY_WORDS = {
@@ -222,6 +224,13 @@ def weights_for(requirements: dict, available: set[str]) -> dict[str, float]:
     return {k: v / total for k, v in weights.items()}
 
 
+def comparable_criteria(scores: list[dict[str, float]], requirements: dict) -> set[str]:
+    """Criteria worth comparing: known for at least half the products, or for any product if the user prioritised it."""
+    prioritised = {PRIORITY_TO_CRITERION.get(p.lower()) for p in requirements.get("priorities", [])}
+    known = {c: sum(c in s for s in scores) for c in set().union(*scores)}
+    return {c for c, n in known.items() if c in prioritised or 2 * n >= len(scores)}
+
+
 def score_products(products: list[dict], requirements: dict) -> list[dict]:
     """Add `suitability` (0-100) and `score_breakdown` to each product, best first."""
     budget = (requirements.get("budget") or {}).get("maximum")
@@ -229,17 +238,17 @@ def score_products(products: list[dict], requirements: dict) -> list[dict]:
     for p in products:
         crit = criteria_scores(p, products, budget, (requirements.get("category") or ""))
         scored.append((p, crit))
-    available = set.intersection(*(set(c) for _, c in scored)) if scored else set()
-    weights = weights_for(requirements, available)
+    weights = weights_for(requirements, comparable_criteria([c for _, c in scored], requirements))
     out = []
     for p, crit in scored:
-        total = sum(weights[k] * crit[k] for k in weights)
+        total = sum(weights[k] * crit.get(k, UNKNOWN_SCORE) for k in weights)
         penalty = min(30, 8 * len(p.get("warnings", [])))
         out.append(
             {
                 **p,
                 "suitability": round(max(0.0, total * 100 - penalty), 1),
-                "score_breakdown": {k: round(crit[k] * 100) for k in weights},
+                "score_breakdown": {k: round(crit[k] * 100) for k in weights if k in crit},
+                "unstated": [k for k in weights if k not in crit],
             }
         )
     # Ties go to the better-evidenced product, then the cheaper one.

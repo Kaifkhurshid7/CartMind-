@@ -42,6 +42,7 @@ def _met_requirements(product: dict, requirements: dict) -> list[str]:
 def _drawbacks(product: dict, alternatives: list[dict]) -> list[str]:
     """Honest trade-offs compared with the alternatives (at most three)."""
     out = [f"Heads up: {w}." for w in product.get("warnings", [])]
+    out += [f"The listing doesn't state its {c}, so it scored low on that." for c in product.get("unstated", [])]
     for crit, label in (("battery", "battery"), ("display", "display"), ("performance", "performance")):
         mine = product["score_breakdown"].get(crit)
         better = [a for a in alternatives if a["score_breakdown"].get(crit, 0) >= (mine or 0) + 15]
