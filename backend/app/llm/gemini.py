@@ -12,8 +12,9 @@ A key whose project is refused outright (403) is parked for hours; the last erro
 import re
 import threading
 import time
+from collections.abc import Callable
 from functools import lru_cache
-from typing import Any, Callable
+from typing import Any
 
 from app.config import get_settings
 from app.llm.key_manager import KeyManager, cooldown_seconds, is_permanent_error, is_quota_error
@@ -41,8 +42,22 @@ def is_model_unavailable(exc: Exception) -> bool:
 
 
 def is_transient_error(exc: Exception) -> bool:
+    """Overload or timeout: worth trying another model."""
     text = f"{type(exc).__name__} {exc}".lower()
-    return any(m in text for m in ("503", "unavailable", "high demand", "overloaded", "timeout", "timed out", "deadline", "cancelled", "500"))
+    return any(
+        m in text
+        for m in (
+            "503",
+            "unavailable",
+            "high demand",
+            "overloaded",
+            "timeout",
+            "timed out",
+            "deadline",
+            "cancelled",
+            "500",
+        )
+    )
 
 
 class LLMUnavailable(RuntimeError):
@@ -50,6 +65,8 @@ class LLMUnavailable(RuntimeError):
 
 
 class LLMClient:
+    """Model access with rotation across keys, models and providers."""
+
     def __init__(self) -> None:
         self.settings = get_settings()
         self.keys = KeyManager(self.settings.gemini_keys)
@@ -65,41 +82,52 @@ class LLMClient:
 
     @property
     def groq_keys(self) -> list[str]:
+        """Configured Groq keys."""
         keys = [getattr(self.settings, "groq_api_key", ""), getattr(self.settings, "groq_api_key_2", "")]
         return list(dict.fromkeys(k.strip() for k in keys if k and k.strip()))
 
     @property
     def available(self) -> bool:
+        """Whether any provider is configured."""
         return self.keys.available or bool(self.groq_keys)
 
     @property
     def models(self) -> list[str]:
+        """Gemini models in the order they are tried."""
         extra = [m.strip() for m in str(getattr(self.settings, "gemini_fallback_models", "")).split(",") if m.strip()]
         return list(dict.fromkeys([self.settings.gemini_model, *extra]))
 
     def _gemini(self, key: str, temperature: float, model: str | None = None):
+        """A cached LangChain client for one key, model and temperature."""
         model = model or self.settings.gemini_model
         cache_key = f"{key}:{model}:{temperature}"
         if cache_key not in self._models:
             from langchain_google_genai import ChatGoogleGenerativeAI
 
             self._models[cache_key] = ChatGoogleGenerativeAI(
-                model=model, google_api_key=key, temperature=temperature, max_retries=1,
+                model=model,
+                google_api_key=key,
+                temperature=temperature,
+                max_retries=1,
                 timeout=float(getattr(self.settings, "llm_request_timeout_seconds", 45)),
             )
         return self._models[cache_key]
 
     def _groq_model(self, temperature: float, key: str | None = None):
+        """A LangChain client for Groq."""
         from langchain_groq import ChatGroq
 
         key = key or (self.groq_keys[0] if self.groq_keys else "")
         return ChatGroq(
-            model=self.settings.groq_model, api_key=key, temperature=temperature,
+            model=self.settings.groq_model,
+            api_key=key,
+            temperature=temperature,
             request_timeout=float(getattr(self.settings, "llm_request_timeout_seconds", 45)),
         )
 
     @staticmethod
     def _messages(prompt: str, system: str | None):
+        """Build the message list for one call."""
         from langchain_core.messages import HumanMessage, SystemMessage
 
         msgs = [SystemMessage(content=system)] if system else []
@@ -108,6 +136,7 @@ class LLMClient:
 
     @staticmethod
     def _text(content: Any) -> str:
+        """Plain text from a reply that may be a list of content blocks."""
         if isinstance(content, str):
             return content
         if isinstance(content, list):  # content blocks
@@ -115,7 +144,7 @@ class LLMClient:
         return str(content)
 
     def slot_status(self) -> list[dict]:
-        """Readable view of every (key, model) slot: ready, or how long it is parked. Keys are shown by position only."""
+        """Readable view of every (key, model) slot: ready, or how long it is parked. Keys are shown by position."""
         now = time.monotonic()
         out = []
         for model in self.models:
@@ -137,6 +166,7 @@ class LLMClient:
     # ---- slot bookkeeping -----------------------------------------------------------------------
 
     def _slot_ready(self, key: str, model: str) -> bool:
+        """Whether this key and model can be used now."""
         if self.keys.is_cooling(key):
             return False
         with self._lock:
@@ -147,6 +177,7 @@ class LLMClient:
             return until is None
 
     def _park(self, key: str, model: str, seconds: float) -> None:
+        """Skip this key and model for `seconds`."""
         with self._lock:
             self._cooling[(key, model)] = time.monotonic() + seconds
 
@@ -158,6 +189,7 @@ class LLMClient:
         return max(min(waits), 0.0) if waits else None
 
     def _pace(self, key: str, model: str) -> None:
+        """Sleep as needed to respect the minimum interval between calls."""
         if self.min_interval <= 0:
             return
         with self._lock:
@@ -170,6 +202,7 @@ class LLMClient:
     # ---- the call loop --------------------------------------------------------------------------
 
     def _try_gemini(self, temperature: float, call: Callable[[Any], Any]) -> tuple[bool, Any, Exception | None]:
+        """(ok, result, last error) after trying every Gemini slot."""
         last_exc: Exception | None = None
         for model in self.models:
             for key in self.keys.all_keys():
@@ -203,6 +236,7 @@ class LLMClient:
         return False, None, last_exc
 
     def _try_groq(self, temperature: float, call: Callable[[Any], Any]) -> tuple[bool, Any, Exception | None]:
+        """(ok, result, last error) after trying every Groq key."""
         last_exc: Exception | None = None
         for key in self.groq_keys:
             if not self._slot_ready(key, "groq"):
@@ -224,6 +258,7 @@ class LLMClient:
         return False, None, last_exc
 
     def _run(self, temperature: float, call: Callable[[Any], Any]) -> Any:
+        """Run `call` on the first model that answers; raise LLMUnavailable if none can."""
         last_exc: Exception | None = None
         waited = 0.0
         while True:
@@ -251,6 +286,7 @@ class LLMClient:
     # ---- public API -------------------------------------------------------------------------------
 
     def invoke(self, prompt: str, system: str | None = None, temperature: float = 0.2) -> str:
+        """Plain text completion."""
         messages = self._messages(prompt, system)
         return self._text(self._run(temperature, lambda model: model.invoke(messages).content))
 
@@ -266,6 +302,7 @@ class LLMClient:
         return self._run(0.0, call)
 
     def invoke_json(self, prompt: str, system: str | None = None) -> Any:
+        """Completion parsed as JSON, retried once with a stricter instruction."""
         raw = self.invoke(prompt, system=system, temperature=0.0)
         try:
             return extract_json(raw)
@@ -276,4 +313,5 @@ class LLMClient:
 
 @lru_cache
 def get_llm() -> LLMClient:
+    """The shared client, so cool-downs apply to every caller."""
     return LLMClient()

@@ -1,3 +1,5 @@
+"""Gemini API key rotation and quota error classification."""
+
 import re
 import threading
 import time
@@ -34,14 +36,17 @@ class KeyManager:
         return True
 
     def all_keys(self) -> list[str]:
+        """Every configured key."""
         return list(self._keys)
 
     def is_cooling(self, key: str) -> bool:
+        """Whether `key` is currently parked."""
         with self._lock:
             return self._is_cooling(key)
 
     @property
     def usable(self) -> bool:
+        """Whether at least one key is not parked."""
         with self._lock:
             return any(not self._is_cooling(k) for k in self._keys)
 
@@ -56,6 +61,7 @@ class KeyManager:
             return None
 
     def rotate(self) -> str | None:
+        """Move to the next key and return it."""
         with self._lock:
             if not self._keys:
                 return None
@@ -63,13 +69,17 @@ class KeyManager:
         return self.current()
 
     def cool_down(self, key: str, seconds: float) -> None:
+        """Park `key` for `seconds`."""
         with self._lock:
             self._cooling[key] = time.monotonic() + seconds
 
 
 def is_quota_error(exc: Exception) -> bool:
+    """A rate or quota limit was hit."""
     text = f"{type(exc).__name__} {exc}".lower()
-    return any(m in text for m in ("429", "quota", "resource_exhausted", "resourceexhausted", "rate limit", "rate_limit"))
+    return any(
+        m in text for m in ("429", "quota", "resource_exhausted", "resourceexhausted", "rate limit", "rate_limit")
+    )
 
 
 def is_permanent_error(exc: Exception) -> bool:
@@ -78,8 +88,13 @@ def is_permanent_error(exc: Exception) -> bool:
     return any(
         m in text
         for m in (
-            "denied access", "permission_denied", "permissiondenied", "api key not valid", "api_key_invalid",
-            "no longer available to new users", "has been suspended",
+            "denied access",
+            "permission_denied",
+            "permissiondenied",
+            "api key not valid",
+            "api_key_invalid",
+            "no longer available to new users",
+            "has been suspended",
         )
     )
 
