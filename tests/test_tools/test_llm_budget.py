@@ -36,11 +36,11 @@ def _client(monkeypatch, gemini_calls, groq_calls, fail_gemini_with=None, groq_k
 def test_daily_quota_parks_the_key_so_later_calls_skip_straight_to_groq(monkeypatch):
     gem, groq = [], []
     client = _client(monkeypatch, gem, groq, RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded per day"))
-    assert client.invoke("a") == "from-groq"   # first call discovers the quota problem
-    assert client.invoke("b") == "from-groq"   # later calls never touch Gemini again
+    assert client.invoke("a") == "from-groq"  # first call discovers the quota problem
+    assert client.invoke("b") == "from-groq"  # later calls never touch Gemini again
     assert client.invoke("c") == "from-groq"
     assert len(gem) == 1 and len(groq) == 3
-    assert client._soonest_recovery() > 3600     # the daily-limited model stays parked for hours
+    assert client._soonest_recovery() > 3600  # the daily-limited model stays parked for hours
 
 
 def test_per_minute_limit_only_parks_briefly():
@@ -84,15 +84,26 @@ def test_amazon_fast_path_uses_zero_model_calls(monkeypatch):
 
     def fake_amazon(session_id, product, emit, accept_price_change=False, persistent=False, ask_user=None):
         seen.update(asin=product["asin"], persistent=persistent)
-        return {"ok": True, "code": "added", "message": "added", "observed_price": 100.0,
-                "browser_state": {}, "cart_state": {"items": [], "total": 100.0, "url": "x"}}
+        return {
+            "ok": True,
+            "code": "added",
+            "message": "added",
+            "observed_price": 100.0,
+            "browser_state": {},
+            "cart_state": {"items": [], "total": 100.0, "url": "x"},
+        }
 
     def no_agent(*a, **k):
         raise AssertionError("the AI agent must not start when the fast path succeeds")
 
     monkeypatch.setattr(ba, "run_amazon_shopping", fake_amazon)
     monkeypatch.setattr(ba, "AgentBrowser", no_agent)
-    product = {"id": "web-1", "name": "Book", "price": 100.0, "url": "https://www.amazon.in/Some-Title/dp/B0ABCDE123/ref=x"}
+    product = {
+        "id": "web-1",
+        "name": "Book",
+        "price": 100.0,
+        "url": "https://www.amazon.in/Some-Title/dp/B0ABCDE123/ref=x",
+    }
     result = ba.shop_with_agent("s", product, lambda *_: None, lambda _m: True)
     assert result["ok"] and seen == {"asin": "B0ABCDE123", "persistent": True}
 
@@ -112,7 +123,9 @@ def test_fast_path_is_skipped_for_other_sites_and_when_disabled(monkeypatch):
     monkeypatch.setattr(ba, "AgentBrowser", agent_started)
     for url in ("https://www.flipkart.com/p/itm123", "https://www.amazon.in/gp/help/customer"):
         try:
-            ba.shop_with_agent("s", {"id": "w", "name": "x", "price": 1.0, "url": url}, lambda *_: None, lambda _m: True)
+            ba.shop_with_agent(
+                "s", {"id": "w", "name": "x", "price": 1.0, "url": url}, lambda *_: None, lambda _m: True
+            )
         except StopHere:
             pass
         else:
@@ -134,7 +147,7 @@ def test_denied_project_is_parked_and_reported(monkeypatch):
             client.invoke("x")
         except gemini.LLMUnavailable:
             pass
-    assert len(gem) == 1                      # parked after the first refusal, not retried every call
+    assert len(gem) == 1  # parked after the first refusal, not retried every call
     assert "denied access" in (client.last_error or "")
 
 
@@ -167,8 +180,16 @@ def _multi_model_client(monkeypatch, behaviour, models=("m-primary", "m-backup")
     client = LLMClient()
     client.keys = KeyManager(["k1"])
     client.min_interval, client.max_wait = 0.0, 90.0
-    client.settings = type("S", (), {"groq_api_key": groq_key, "gemini_model": models[0],
-                                     "gemini_fallback_models": ",".join(models[1:]), "groq_model": "m"})()
+    client.settings = type(
+        "S",
+        (),
+        {
+            "groq_api_key": groq_key,
+            "gemini_model": models[0],
+            "gemini_fallback_models": ",".join(models[1:]),
+            "groq_model": "m",
+        },
+    )()
     clock = FakeClock()
     monkeypatch.setattr(gemini.time, "monotonic", clock.monotonic)
     monkeypatch.setattr(gemini.time, "sleep", clock.sleep)
@@ -196,7 +217,7 @@ def test_busy_primary_model_falls_back_to_the_next_model(monkeypatch):
     client, calls, clock = _multi_model_client(monkeypatch, behaviour)
     assert client.invoke("x") == "from-backup"
     assert calls == ["m-primary", "m-backup"] and clock.slept == []
-    assert client.invoke("y") == "from-backup"       # primary stays parked briefly: no wasted retry
+    assert client.invoke("y") == "from-backup"  # primary stays parked briefly: no wasted retry
     assert calls[2:] == ["m-backup"]
 
 
@@ -208,7 +229,7 @@ def test_per_minute_limit_waits_instead_of_failing(monkeypatch):
 
     client, calls, clock = _multi_model_client(monkeypatch, behaviour, models=("m-only",))
     assert client.invoke("x") == "recovered"
-    assert len(clock.slept) == 1 and 60 <= clock.slept[0] <= 75   # waited out the ~70s limit
+    assert len(clock.slept) == 1 and 60 <= clock.slept[0] <= 75  # waited out the ~70s limit
     assert calls == ["m-only", "m-only"]
 
 
@@ -223,7 +244,7 @@ def test_wait_is_capped_so_a_daily_limit_fails_fast(monkeypatch):
         pass
     else:
         raise AssertionError("expected LLMUnavailable")
-    assert clock.slept == [] and len(calls) == 1      # a 6h limit is not waited out
+    assert clock.slept == [] and len(calls) == 1  # a 6h limit is not waited out
 
 
 def test_retired_model_is_skipped_for_the_key(monkeypatch):
@@ -235,15 +256,16 @@ def test_retired_model_is_skipped_for_the_key(monkeypatch):
     client, calls, _ = _multi_model_client(monkeypatch, behaviour, models=("gone", "alive"))
     assert client.invoke("x") == "ok-from-alive"
     assert client.invoke("x") == "ok-from-alive"
-    assert calls.count("gone") == 1                    # never retried after the first 404
+    assert calls.count("gone") == 1  # never retried after the first 404
 
 
 def test_second_groq_key_takes_over_when_the_first_is_rate_limited(monkeypatch):
     client = LLMClient()
-    client.keys = KeyManager([])                    # no Gemini keys: Groq only
+    client.keys = KeyManager([])  # no Gemini keys: Groq only
     client.min_interval, client.max_wait = 0.0, 0.0
-    client.settings = type("S", (), {"groq_api_key": "g1", "groq_api_key_2": "g2", "gemini_model": "m",
-                                     "groq_model": "m"})()
+    client.settings = type(
+        "S", (), {"groq_api_key": "g1", "groq_api_key_2": "g2", "gemini_model": "m", "groq_model": "m"}
+    )()
     used = []
 
     def build(temperature, key=None):
@@ -259,4 +281,4 @@ def test_second_groq_key_takes_over_when_the_first_is_rate_limited(monkeypatch):
     client._groq_model = build
     assert client.invoke("a") == "from-g2"
     assert client.invoke("b") == "from-g2"
-    assert used == ["g1", "g2", "g2"]               # g1 parked after its first failure
+    assert used == ["g1", "g2", "g2"]  # g1 parked after its first failure

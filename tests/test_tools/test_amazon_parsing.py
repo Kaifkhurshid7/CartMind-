@@ -4,7 +4,9 @@ from app.agents.research import filter_products
 from app.tools.amazon_tool import build_query, parse_count, parse_price, parse_rating, parse_title_specs, to_product
 
 
-@pytest.mark.parametrize("text,expected", [("₹47,990", 47990), ("₹47,990.00", 47990), ("₹ 1,05,999", 105999), (None, None), ("n/a", None)])
+@pytest.mark.parametrize(
+    "text,expected", [("₹47,990", 47990), ("₹47,990.00", 47990), ("₹ 1,05,999", 105999), (None, None), ("n/a", None)]
+)
 def test_parse_price(text, expected):
     assert parse_price(text) == expected
 
@@ -19,7 +21,7 @@ def test_title_specs_laptop_variants():
     assert s["ram_gb"] == 16 and s["storage_gb"] == 512 and s["processor"] == "core i3" and s["display"] == "IPS"
     s = parse_title_specs("HP 15 AMD Ryzen 3 7320U (8GB LPDDR5, 512GB SSD) FHD")
     assert s["ram_gb"] == 8 and s["storage_gb"] == 512
-    s = parse_title_specs("Dell 15 Laptop, Core 3 100U, 8GB DDR4, 512 SSD, 15.6\" FHD")
+    s = parse_title_specs('Dell 15 Laptop, Core 3 100U, 8GB DDR4, 512 SSD, 15.6" FHD')
     assert s["ram_gb"] == 8 and s["storage_gb"] == 512
     assert parse_title_specs("Laptop with 1TB SSD and 16GB RAM")["storage_gb"] == 1024
 
@@ -31,7 +33,7 @@ def test_title_specs_phone_and_headphones():
 
 
 def test_title_specs_state_only_what_is_written():
-    assert parse_title_specs("Generic Laptop 15.6 inch Windows 11") .get("ram_gb") is None
+    assert parse_title_specs("Generic Laptop 15.6 inch Windows 11").get("ram_gb") is None
 
 
 def test_build_query_from_requirements():
@@ -41,8 +43,16 @@ def test_build_query_from_requirements():
 
 
 def _live(title, price, rating, count):
-    return to_product({"asin": "B0TEST", "title": title, "price": f"₹{price:,}", "rating": f"{rating} out of 5 stars",
-                       "count": f"({count})"}, "laptop")
+    return to_product(
+        {
+            "asin": "B0TEST",
+            "title": title,
+            "price": f"₹{price:,}",
+            "rating": f"{rating} out of 5 stars",
+            "count": f"({count})",
+        },
+        "laptop",
+    )
 
 
 def test_live_filter_keeps_weak_listings_with_warnings_and_rejects_only_hard_failures():
@@ -60,7 +70,7 @@ def test_live_filter_keeps_weak_listings_with_warnings_and_rejects_only_hard_fai
     assert by_id["amz-B0TEST"]["warnings"] == []
     assert any("no customer reviews" in w for w in by_id["amz-2"]["warnings"])
     assert any("storage" in w and "not stated" in w for w in by_id["amz-3"]["warnings"])
-    assert {r["id"] for r in rejected} == {"amz-4", "amz-5"}      # over budget / stated spec too low
+    assert {r["id"] for r in rejected} == {"amz-4", "amz-5"}  # over budget / stated spec too low
 
 
 def test_warnings_rank_a_product_lower_but_do_not_hide_it():
