@@ -1,3 +1,5 @@
+"""FastAPI application entry point: `uvicorn app.main:app`."""
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -13,6 +15,7 @@ from app.utils.logging import setup_logging
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    """Set up logging and the database, and close off runs interrupted by the last shutdown."""
     setup_logging()
     init_db()
     sessions.fail_interrupted()
@@ -20,6 +23,7 @@ async def lifespan(_: FastAPI):
 
 
 def create_app() -> FastAPI:
+    """Build the app with CORS and every router attached."""
     settings = get_settings()
     app = FastAPI(title="CartMind", description="Autonomous AI shopping agent", version="1.0.0", lifespan=lifespan)
     app.add_middleware(

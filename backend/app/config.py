@@ -1,3 +1,5 @@
+"""Application settings, read from environment variables and `.env`."""
+
 from functools import lru_cache
 from pathlib import Path
 
@@ -8,6 +10,8 @@ ROOT_DIR = BASE_DIR.parent
 
 
 class Settings(BaseSettings):
+    """All tunable options. Each field maps to the upper-cased environment variable of the same name."""
+
     model_config = SettingsConfigDict(
         env_file=(str(ROOT_DIR / ".env"), str(BASE_DIR / ".env")),
         extra="ignore",
@@ -55,24 +59,25 @@ class Settings(BaseSettings):
     agent_fast_path: bool = True
     agent_shopping_steps: int = 18
     user_action_timeout: int = 900  # seconds to wait for you to log in / solve a check
-    agent_allowed_domains: str = (
-        "google.com,google.co.in,bing.com,duckduckgo.com,amazon.in,amazon.com,flipkart.com"
-    )
+    agent_allowed_domains: str = "google.com,google.co.in,bing.com,duckduckgo.com,amazon.in,amazon.com,flipkart.com"
 
     checkpoint_db: str = str(BASE_DIR / "checkpoints.db")
     knowledge_base_dir: str = str(ROOT_DIR / "knowledge_base" / "documents")
 
     @property
     def groq_keys(self) -> list[str]:
+        """Configured Groq keys, blanks and duplicates removed."""
         keys = [self.groq_api_key, self.groq_api_key_2]
         return list(dict.fromkeys(k.strip() for k in keys if k and k.strip()))
 
     @property
     def gemini_keys(self) -> list[str]:
+        """Configured Gemini keys, blanks removed."""
         keys = [self.gemini_api_key_1, self.gemini_api_key_2, self.gemini_api_key_3]
         return [k.strip() for k in keys if k and k.strip()]
 
 
 @lru_cache
 def get_settings() -> Settings:
+    """The settings, loaded once per process."""
     return Settings()
