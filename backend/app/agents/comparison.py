@@ -12,24 +12,58 @@ from app.utils.logging import get_logger
 log = get_logger("comparison")
 
 PRIORITY_TO_CRITERION = {
-    "battery": "battery", "performance": "performance", "speed": "performance", "display": "display",
-    "screen": "display", "price": "value", "budget": "value", "cheap": "value", "camera": "camera",
-    "sound": "rating", "quality": "rating", "reviews": "rating", "rating": "rating",
+    "battery": "battery",
+    "performance": "performance",
+    "speed": "performance",
+    "display": "display",
+    "screen": "display",
+    "price": "value",
+    "budget": "value",
+    "cheap": "value",
+    "camera": "camera",
+    "sound": "rating",
+    "quality": "rating",
+    "reviews": "rating",
+    "rating": "rating",
 }
 
 BASE_WEIGHTS = {
     "laptop": {"performance": 0.25, "battery": 0.2, "display": 0.1, "rating": 0.25, "value": 0.2, "confidence": 0.1},
     "headphones": {"battery": 0.25, "rating": 0.35, "value": 0.25, "features": 0.15, "confidence": 0.1},
-    "phone": {"performance": 0.2, "battery": 0.2, "camera": 0.15, "display": 0.1, "rating": 0.2, "value": 0.15, "confidence": 0.1},
+    "phone": {
+        "performance": 0.2,
+        "battery": 0.2,
+        "camera": 0.15,
+        "display": 0.1,
+        "rating": 0.2,
+        "value": 0.15,
+        "confidence": 0.1,
+    },
 }
-BASE_WEIGHTS.update({
-    "tablet": {"performance": 0.25, "battery": 0.2, "display": 0.15, "rating": 0.2, "value": 0.15, "confidence": 0.05},
-    "watch": {"battery": 0.25, "display": 0.15, "features": 0.15, "rating": 0.25, "value": 0.15, "confidence": 0.05},
-    "tv": {"display": 0.35, "features": 0.1, "rating": 0.25, "value": 0.2, "confidence": 0.1},
-    "camera": {"camera": 0.3, "features": 0.1, "rating": 0.3, "value": 0.2, "confidence": 0.1},
-    "appliance": {"features": 0.1, "rating": 0.4, "value": 0.25, "confidence": 0.25},
-    "book": {"rating": 0.5, "value": 0.2, "confidence": 0.3},
-})
+BASE_WEIGHTS.update(
+    {
+        "tablet": {
+            "performance": 0.25,
+            "battery": 0.2,
+            "display": 0.15,
+            "rating": 0.2,
+            "value": 0.15,
+            "confidence": 0.05,
+        },
+        "watch": {
+            "battery": 0.25,
+            "display": 0.15,
+            "features": 0.15,
+            "rating": 0.25,
+            "value": 0.15,
+            "confidence": 0.05,
+        },
+        "tv": {"display": 0.35, "features": 0.1, "rating": 0.25, "value": 0.2, "confidence": 0.1},
+        "camera": {"camera": 0.3, "features": 0.1, "rating": 0.3, "value": 0.2, "confidence": 0.1},
+        "appliance": {"features": 0.1, "rating": 0.4, "value": 0.25, "confidence": 0.25},
+        "book": {"rating": 0.5, "value": 0.2, "confidence": 0.3},
+    }
+)
 DEFAULT_WEIGHTS = {"rating": 0.4, "value": 0.4, "confidence": 0.2}
 
 # Free-text categories (anything outside laptop/phone/headphones) are mapped to a scoring family by keyword.
@@ -39,9 +73,31 @@ FAMILY_WORDS = {
     "tv": ("tv", "television"),
     "camera": ("camera", "dslr", "mirrorless", "gopro", "webcam"),
     "book": ("book", "paperback", "hardcover", "novel", "textbook"),
-    "appliance": ("kettle", "mixer", "grinder", "toaster", "iron", "fan", "cooler", "heater", "geyser", "cooker",
-                  "fryer", "vacuum", "purifier", "blender", "juicer", "oven", "microwave", "refrigerator",
-                  "washing machine", "air conditioner", "trimmer", "shaver", "induction"),
+    "appliance": (
+        "kettle",
+        "mixer",
+        "grinder",
+        "toaster",
+        "iron",
+        "fan",
+        "cooler",
+        "heater",
+        "geyser",
+        "cooker",
+        "fryer",
+        "vacuum",
+        "purifier",
+        "blender",
+        "juicer",
+        "oven",
+        "microwave",
+        "refrigerator",
+        "washing machine",
+        "air conditioner",
+        "trimmer",
+        "shaver",
+        "induction",
+    ),
 }
 
 
@@ -55,16 +111,28 @@ def family(category: str | None) -> str:
             return fam
     return ""
 
-CPU_TIERS = (("ryzen 9", 1.0), ("ryzen 7", 0.95), ("core i7", 0.95), ("m2", 0.95), ("m3", 1.0), ("ryzen 5", 0.75),
-             ("core i5", 0.75), ("ryzen 3", 0.5), ("core i3", 0.5))
+
+CPU_TIERS = (
+    ("ryzen 9", 1.0),
+    ("ryzen 7", 0.95),
+    ("core i7", 0.95),
+    ("m2", 0.95),
+    ("m3", 1.0),
+    ("ryzen 5", 0.75),
+    ("core i5", 0.75),
+    ("ryzen 3", 0.5),
+    ("core i3", 0.5),
+)
 
 
 def _cpu_score(processor: str) -> float:
+    """Rough processor tier from 0 to 1; unknown processors count as average."""
     low = processor.lower()
     return next((s for key, s in CPU_TIERS if key in low), 0.5)
 
 
 def _display_score(display: str) -> float:
+    """Display quality from 0 to 1, judged from panel keywords."""
     low = display.lower()
     if "oled" in low or "retina" in low:
         return 1.0
@@ -79,6 +147,7 @@ def _display_score(display: str) -> float:
 
 def _rating_score(p: dict) -> float:
     # Bayesian average so 4.7★ from 12 reviews doesn't beat 4.4★ from 8,000.
+    """Star rating adjusted for the number of reviews, from 0 to 1."""
     n = p.get("review_count", 0)
     if n == 0:
         return 0.4  # unrated: below a typical rated product
@@ -91,6 +160,7 @@ def _confidence_score(p: dict) -> float:
 
 
 def criteria_scores(p: dict, peers: list[dict], budget: float | None, default_category: str = "") -> dict[str, float]:
+    """Score one product from 0 to 1 on every criterion its family and specs support."""
     s = p["specs"]
     top_battery = max((x["specs"].get("battery_hours", 0) for x in peers), default=0) or 1
     out: dict[str, float] = {"rating": _rating_score(p), "confidence": _confidence_score(p)}
@@ -106,18 +176,25 @@ def criteria_scores(p: dict, peers: list[dict], budget: float | None, default_ca
     if category == "laptop":
         gpu_bonus = 0.1 if "nvidia" in str(s.get("gpu", "")).lower() else 0.0
         out["performance"] = min(
-            1.0, 0.45 * _cpu_score(s.get("processor", "")) + 0.3 * min(s.get("ram_gb", 8) / 16, 1.0)
-            + 0.15 * min(s.get("storage_gb", 256) / 512, 1.0) + gpu_bonus,
+            1.0,
+            0.45 * _cpu_score(s.get("processor", ""))
+            + 0.3 * min(s.get("ram_gb", 8) / 16, 1.0)
+            + 0.15 * min(s.get("storage_gb", 256) / 512, 1.0)
+            + gpu_bonus,
         )
         out["display"] = _display_score(s.get("display", ""))
     elif category == "phone":
-        out["performance"] = min(1.0, 0.6 * min(s.get("ram_gb", 4) / 8, 1.0) + 0.4 * min(s.get("storage_gb", 64) / 256, 1.0))
+        out["performance"] = min(
+            1.0, 0.6 * min(s.get("ram_gb", 4) / 8, 1.0) + 0.4 * min(s.get("storage_gb", 64) / 256, 1.0)
+        )
         out["camera"] = min(1.0, s.get("camera_mp", 12) / 108) * 0.5 + 0.5 * out["rating"]
         out["display"] = _display_score(s.get("display", ""))
     elif category == "headphones":
         out["features"] = min(1.0, len(p.get("features", [])) / 4) * 0.6 + (0.4 if s.get("anc") else 0.0)
     elif category == "tablet":
-        out["performance"] = min(1.0, 0.6 * min(s.get("ram_gb", 4) / 8, 1.0) + 0.4 * min(s.get("storage_gb", 64) / 256, 1.0))
+        out["performance"] = min(
+            1.0, 0.6 * min(s.get("ram_gb", 4) / 8, 1.0) + 0.4 * min(s.get("storage_gb", 64) / 256, 1.0)
+        )
         out["display"] = _display_score(title_and_display)
     elif category == "watch":
         out["display"] = _display_score(title_and_display)
@@ -134,6 +211,7 @@ def criteria_scores(p: dict, peers: list[dict], budget: float | None, default_ca
 
 
 def weights_for(requirements: dict, available: set[str]) -> dict[str, float]:
+    """Family weights, boosted for the user's priorities and normalised over `available` criteria."""
     weights = dict(BASE_WEIGHTS.get(family(requirements.get("category")), DEFAULT_WEIGHTS))
     for pr in requirements.get("priorities", []):
         crit = PRIORITY_TO_CRITERION.get(pr.lower())
@@ -145,6 +223,7 @@ def weights_for(requirements: dict, available: set[str]) -> dict[str, float]:
 
 
 def score_products(products: list[dict], requirements: dict) -> list[dict]:
+    """Add `suitability` (0-100) and `score_breakdown` to each product, best first."""
     budget = (requirements.get("budget") or {}).get("maximum")
     scored = []
     for p in products:
@@ -156,39 +235,66 @@ def score_products(products: list[dict], requirements: dict) -> list[dict]:
     for p, crit in scored:
         total = sum(weights[k] * crit[k] for k in weights)
         penalty = min(30, 8 * len(p.get("warnings", [])))
-        out.append({**p, "suitability": round(max(0.0, total * 100 - penalty), 1),
-                    "score_breakdown": {k: round(crit[k] * 100) for k in weights}})
+        out.append(
+            {
+                **p,
+                "suitability": round(max(0.0, total * 100 - penalty), 1),
+                "score_breakdown": {k: round(crit[k] * 100) for k in weights},
+            }
+        )
     # Ties go to the better-evidenced product, then the cheaper one.
     out.sort(key=lambda x: (-x["suitability"], -int(x.get("review_count", 0) or 0), x["price"]))
     return out
 
 
 def _key_specs(p: dict) -> dict:
+    """The specs worth showing in a comparison."""
     keep = ("ram_gb", "storage_gb", "battery_hours", "battery_mah", "processor", "display", "anc", "camera_mp", "type")
     return {k: v for k, v in p["specs"].items() if k in keep}
 
 
 def build_comparison(scored: list[dict], requirements: dict) -> dict:
+    """Table rows plus a short written summary."""
     rows = [
-        {"id": p["id"], "name": p["name"], "price": p["price"], "specs": _key_specs(p), "rating": p["rating"],
-         "review_count": p["review_count"], "suitability": p["suitability"]}
+        {
+            "id": p["id"],
+            "name": p["name"],
+            "price": p["price"],
+            "specs": _key_specs(p),
+            "rating": p["rating"],
+            "review_count": p["review_count"],
+            "suitability": p["suitability"],
+        }
         for p in scored
     ]
     return {"table": rows, "summary": _summary(scored, requirements)}
 
 
 def _summary(scored: list[dict], requirements: dict) -> str:
+    """Comparison text from the model, or a template when no model is available."""
     compact = [
-        {"name": p["name"], "price": p["price"], "specs": _key_specs(p), "rating": p["rating"],
-         "reviews": p["review_count"], "suitability": p["suitability"]}
+        {
+            "name": p["name"],
+            "price": p["price"],
+            "specs": _key_specs(p),
+            "rating": p["rating"],
+            "reviews": p["review_count"],
+            "suitability": p["suitability"],
+        }
         for p in scored[:5]
     ]
     try:
-        return get_llm().invoke(
-            prompts.COMPARE.format(requirements=json.dumps(requirements, ensure_ascii=False),
-                                   products=json.dumps(compact, ensure_ascii=False)),
-            system=prompts.SYSTEM,
-        ).strip()
+        return (
+            get_llm()
+            .invoke(
+                prompts.COMPARE.format(
+                    requirements=json.dumps(requirements, ensure_ascii=False),
+                    products=json.dumps(compact, ensure_ascii=False),
+                ),
+                system=prompts.SYSTEM,
+            )
+            .strip()
+        )
     except Exception as exc:  # noqa: BLE001
         log.info("LLM comparison unavailable (%s); using templated summary", exc)
     top = scored[0]
@@ -203,8 +309,11 @@ def _summary(scored: list[dict], requirements: dict) -> str:
 
 
 def analyze_reviews(products: list[dict], reviews: dict[str, dict]) -> dict[str, str]:
-    payload = {p["id"]: {"name": p["name"], "rating": p["rating"], "snippets": reviews.get(p["id"], {}).get("reviews", [])}
-               for p in products}
+    """One-sentence review summary per product id."""
+    payload = {
+        p["id"]: {"name": p["name"], "rating": p["rating"], "snippets": reviews.get(p["id"], {}).get("reviews", [])}
+        for p in products
+    }
     if not any(v["snippets"] for v in payload.values()):  # nothing to summarise: save the model call
         return {
             pid: f"Rated {v['rating']} stars on the listing (no review text available)." for pid, v in payload.items()
@@ -221,4 +330,3 @@ def analyze_reviews(products: list[dict], reviews: dict[str, dict]) -> dict[str,
         pid: " ".join(v["snippets"][:2]) or f"Rated {v['rating']}★ on the listing (no review text available)."
         for pid, v in payload.items()
     }
-

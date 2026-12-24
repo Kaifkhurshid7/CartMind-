@@ -4,6 +4,7 @@ from typing import Any
 
 
 def approval_request(product: dict) -> dict:
+    """The question shown before anything is added to the cart."""
     return {
         "type": "approval",
         "question": f"Add {product['name']} to your cart?",
@@ -20,6 +21,7 @@ def parse_approval(value: Any, default_product_id: str | None) -> tuple[bool, st
 
 
 def price_confirmation_request(product: dict, old_price: float, new_price: float) -> dict:
+    """The question shown when the price on the page differs from the approved one."""
     return {
         "type": "price_change",
         "question": f"The price changed from {old_price:g} to {new_price:g}. Continue?",
@@ -30,4 +32,5 @@ def price_confirmation_request(product: dict, old_price: float, new_price: float
 
 
 def parse_price_confirmation(value: Any) -> bool:
+    """True only when the user explicitly approved and accepted the new price."""
     return isinstance(value, dict) and value.get("approved") is True and value.get("accept_price_change") is True
