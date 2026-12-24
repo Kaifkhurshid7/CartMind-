@@ -1,3 +1,5 @@
+"""Knowledge-base lookup used by chat."""
+
 from functools import lru_cache
 
 from app.config import get_settings
@@ -6,6 +8,7 @@ from app.rag.vectorstore import VectorStore, load_chunks
 
 @lru_cache
 def _store() -> VectorStore:
+    """The index, built on first use."""
     return VectorStore(load_chunks(get_settings().knowledge_base_dir))
 
 
