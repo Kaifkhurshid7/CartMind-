@@ -1,7 +1,11 @@
+"""The state shared by all workflow nodes."""
+
 from typing import TypedDict
 
 
 class ShoppingState(TypedDict, total=False):
+    """Each node returns only the keys it changes."""
+
     session_id: str
     user_query: str
     requirements: dict

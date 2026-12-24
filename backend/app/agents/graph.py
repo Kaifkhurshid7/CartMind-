@@ -14,6 +14,7 @@ log = get_logger("graph")
 
 
 def build_graph(checkpointer=None):
+    """Wire the nodes and routers into a compiled LangGraph workflow."""
     g = StateGraph(ShoppingState)
     for name, fn in {
         "requirements": nodes.requirement_node,
@@ -62,6 +63,7 @@ def build_graph(checkpointer=None):
 
 
 def _checkpointer():
+    """SQLite checkpoints so paused runs survive a restart; in-memory if that fails."""
     try:
         from langgraph.checkpoint.sqlite import SqliteSaver
 
@@ -76,4 +78,5 @@ def _checkpointer():
 
 @lru_cache
 def get_graph():
+    """The compiled workflow, built once per process."""
     return build_graph(_checkpointer())
