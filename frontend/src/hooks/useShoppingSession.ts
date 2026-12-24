@@ -6,6 +6,7 @@ import { useAgentStream } from './useAgentStream'
 
 const BUSY = new Set(['started', 'running', 'executing', 'waiting_for_user'])
 
+/** Loads a session and keeps it fresh while the agent is working. */
 export function useShoppingSession(sessionId: string | undefined) {
   const [session, setSession] = useState<ShoppingSession | null>(null)
   const [error, setError] = useState<string | null>(null)

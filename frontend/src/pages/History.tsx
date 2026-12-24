@@ -10,6 +10,7 @@ import { groupByDate, hideSession, renameSession, useSessionPrefs } from '../ser
 import { listSessions } from '../services/shopping'
 import type { SessionSummary } from '../types/shopping'
 
+/** Searchable, filterable list of past sessions. */
 export default function History() {
   const [items, setItems] = useState<SessionSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -52,7 +53,10 @@ export default function History() {
     setSort('recent')
   }
   // Date headings only make sense when the list is newest-first.
-  const groups = sort === 'recent' ? groupByDate(visible) : [{ label: sort === 'oldest' ? 'Oldest first' : 'A to Z', items: visible }]
+  const groups =
+    sort === 'recent'
+      ? groupByDate(visible)
+      : [{ label: sort === 'oldest' ? 'Oldest first' : 'A to Z', items: visible }]
 
   return (
     <Shell title="Shopping History">
