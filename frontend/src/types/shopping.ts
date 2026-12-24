@@ -1,5 +1,6 @@
 import type { Product } from './product'
 
+/** Lifecycle states of a shopping session. */
 export type SessionStatus =
   | 'started'
   | 'running'

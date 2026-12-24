@@ -1,3 +1,4 @@
+/** A product candidate, mirroring the backend schema. */
 export interface Product {
   id: string
   name: string
