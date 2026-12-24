@@ -3,7 +3,6 @@
 import json
 
 from app.agents.requirements import (
-    PRIORITY_WORDS,
     _find_budget,
     heuristic_extract,
     normalize,
@@ -34,6 +33,7 @@ def merge_requirements(current: dict, message: str) -> dict:
 
 
 def _heuristic_merge(current: dict, message: str) -> dict:
+    """Rule-based version of `merge_requirements`."""
     merged = normalize(current)
     found = normalize(heuristic_extract(message, allow_generic=False))
     if (budget := _find_budget(message)) is not None:
