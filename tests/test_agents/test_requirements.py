@@ -5,7 +5,9 @@ from app.store import catalog
 
 
 def test_extracts_prd_laptop_example():
-    req = R.normalize(R.heuristic_extract("I need a laptop under 50k for coding with at least 16GB RAM and 512GB storage."))
+    req = R.normalize(
+        R.heuristic_extract("I need a laptop under 50k for coding with at least 16GB RAM and 512GB storage.")
+    )
     assert req["category"] == "laptop"
     assert req["budget"] == {"maximum": 50000.0, "currency": "INR"}
     assert req["use_case"] == "coding"
@@ -13,8 +15,9 @@ def test_extracts_prd_laptop_example():
 
 
 def test_extracts_headphone_example():
-    req = R.normalize(R.heuristic_extract(
-        "I need wireless headphones under ₹5,000 with ANC and at least 30 hours battery life."))
+    req = R.normalize(
+        R.heuristic_extract("I need wireless headphones under ₹5,000 with ANC and at least 30 hours battery life.")
+    )
     assert req["category"] == "headphones"
     assert req["budget"]["maximum"] == 5000
     assert req["requirements"]["anc"] == "yes"
@@ -40,7 +43,9 @@ def test_check_spec_handles_numbers_booleans_and_unknowns():
 
 
 def test_filter_removes_over_budget_and_weak_specs():
-    req = R.normalize({"category": "laptop", "budget": {"maximum": 50000}, "requirements": {"ram": "16GB+", "storage": "512GB+"}})
+    req = R.normalize(
+        {"category": "laptop", "budget": {"maximum": 50000}, "requirements": {"ram": "16GB+", "storage": "512GB+"}}
+    )
     products = [p for p in catalog.all_products() if p["category"] == "laptop"]
     kept, rejected = filter_products(products, req)
     kept_ids = {p["id"] for p in kept}
@@ -84,8 +89,11 @@ def test_llm_failure_falls_back_to_rules(monkeypatch):
 
 
 def test_any_product_works_not_just_known_categories():
-    book = R.normalize(R.heuristic_extract(
-        'Find the paperback of "Atomic Habits" by James Clear under ₹500, with a good rating. Add it to my cart.'))
+    book = R.normalize(
+        R.heuristic_extract(
+            'Find the paperback of "Atomic Habits" by James Clear under ₹500, with a good rating. Add it to my cart.'
+        )
+    )
     assert book["category"] == "paperback of atomic habits by james clear"
     assert book["budget"]["maximum"] == 500
     assert R.validate(book)[0]
@@ -104,7 +112,7 @@ def test_original_request_text_travels_with_the_requirements(monkeypatch):
             return {"category": "book", "budget": {"maximum": 500}, "requirements": {}}
 
     monkeypatch.setattr(R, "get_llm", lambda: Squeezes())
-    req = R.extract_requirements('Atomic Habits by James Clear paperback under 500')
+    req = R.extract_requirements("Atomic Habits by James Clear paperback under 500")
     assert req["category"] == "book" and "Atomic Habits" in req["search_text"]
     assert R.normalize(req)["search_text"] == req["search_text"]  # survives later merges
 
@@ -112,6 +120,13 @@ def test_original_request_text_travels_with_the_requirements(monkeypatch):
 def test_scripted_search_uses_the_product_phrase_for_non_electronics():
     from app.tools.amazon_tool import build_query
 
-    req = {"category": "book", "search_text": 'Find the paperback of "Atomic Habits" by James Clear under ₹500', "requirements": {}}
+    req = {
+        "category": "book",
+        "search_text": 'Find the paperback of "Atomic Habits" by James Clear under ₹500',
+        "requirements": {},
+    }
     assert build_query(req) == "paperback of Atomic Habits by James Clear"
-    assert build_query({"category": "laptop", "search_text": "laptop 16gb", "requirements": {"ram": "16GB+"}}) == "laptop 16GB RAM"
+    assert (
+        build_query({"category": "laptop", "search_text": "laptop 16gb", "requirements": {"ram": "16GB+"}})
+        == "laptop 16GB RAM"
+    )
