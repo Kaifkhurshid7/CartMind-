@@ -7,7 +7,7 @@ Each shopping task gets its own isolated browser context (no shared cookies/cart
 
 import difflib
 import re
-from typing import Callable
+from collections.abc import Callable
 
 from langchain_core.tools import tool
 from playwright.sync_api import Error as PlaywrightError
@@ -15,6 +15,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 from app.config import get_settings
+from app.services import cancellation
 from app.utils.logging import get_logger
 
 log = get_logger("playwright")
@@ -22,18 +23,23 @@ TIMEOUT_MS = 15000
 
 
 class ShoppingError(Exception):
+    """A shopping step failed; `code` is the result code."""
+
     def __init__(self, code: str, message: str, **extra):
         super().__init__(message)
         self.code, self.message, self.extra = code, message, extra
 
 
 class ShoppingBrowser:
+    """An isolated browser for the demo store."""
+
     def __init__(self) -> None:
         self.settings = get_settings()
         self.base = self.settings.store_url.rstrip("/")
         self._pw = self._browser = self._context = self.page = None
 
     def start(self) -> None:
+        """Launch the browser."""
         self._pw = sync_playwright().start()
         self._browser = self._pw.chromium.launch(headless=self.settings.playwright_headless)
         self._context = self._browser.new_context()
@@ -41,6 +47,7 @@ class ShoppingBrowser:
         self.page.set_default_timeout(TIMEOUT_MS)
 
     def close(self) -> None:
+        """Close everything, ignoring errors."""
         for obj in (self._context, self._browser):
             try:
                 if obj:
@@ -55,15 +62,19 @@ class ShoppingBrowser:
         self._pw = self._browser = self._context = self.page = None
 
     def open_site(self) -> str:
+        """Open the store home page."""
         try:
             resp = self.page.goto(self.base, wait_until="domcontentloaded")
         except (PlaywrightError, PlaywrightTimeout) as exc:
-            raise ShoppingError("site_unreachable", f"The shopping website could not be reached ({exc.__class__.__name__}).")
+            raise ShoppingError(
+                "site_unreachable", f"The shopping website could not be reached ({exc.__class__.__name__})."
+            ) from exc
         if resp is None or resp.status >= 400:
             raise ShoppingError("site_unreachable", "The shopping website returned an error.")
         return self.page.title()
 
     def search(self, query: str) -> list[dict]:
+        """Search and return the result cards."""
         self.page.fill("[data-testid=search-input]", query)
         self.page.click("[data-testid=search-button]")
         self.page.wait_for_load_state("domcontentloaded")
@@ -79,6 +90,8 @@ class ShoppingBrowser:
 
     @staticmethod
     def match(name: str, results: list[dict]) -> dict | None:
+        """The result whose name best matches, or None."""
+
         def norm(s: str) -> str:
             return re.sub(r"\s+", " ", s.lower()).strip()
 
@@ -91,6 +104,7 @@ class ShoppingBrowser:
         return best if best_ratio >= 0.8 else None
 
     def open_product(self, product_id: str) -> dict:
+        """Open a result and read its name, price and stock."""
         self.page.click(f"[data-testid=result][data-product-id='{product_id}'] [data-testid=result-link]")
         self.page.wait_for_selector("[data-testid=product]")
         return {
@@ -101,6 +115,7 @@ class ShoppingBrowser:
         }
 
     def add_to_cart(self) -> dict:
+        """Add the open product and return the cart."""
         self.page.click("[data-testid=add-to-cart]")
         self.page.wait_for_selector("[data-testid=cart-item], [data-testid=cart-empty]")
         items = [
@@ -119,6 +134,7 @@ _registry: dict[str, ShoppingBrowser] = {}
 
 
 def _browser(session_id: str) -> ShoppingBrowser:
+    """The browser belonging to a session."""
     return _registry[session_id]
 
 
@@ -172,7 +188,9 @@ def run_shopping(
         emit("browser", f"Opened product page: {info['name']}")
 
         if not info["available"]:
-            raise ShoppingError("unavailable", "The selected product is currently unavailable.", observed_price=info["price"])
+            raise ShoppingError(
+                "unavailable", "The selected product is currently unavailable.", observed_price=info["price"]
+            )
         if abs(info["price"] - expected_price) > 0.5 and not accept_price_change:
             raise ShoppingError(
                 "price_changed",
@@ -182,6 +200,7 @@ def run_shopping(
         emit("browser", f"Product and price verified (₹{int(info['price']):,})")
 
         emit("browser", "Adding to cart")
+        cancellation.commit()
         cart = add_to_cart.invoke({"session_id": session_id})
         if not any(i["product_id"] == match["product_id"] for i in cart["items"]):
             raise ShoppingError("playwright_error", "The item did not appear in the cart after clicking Add to Cart.")
