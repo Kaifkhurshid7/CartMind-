@@ -1,9 +1,13 @@
+"""Product schema."""
+
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 
 class ProductOut(BaseModel):
+    """A product as returned by the API."""
+
     id: str
     name: str
     brand: str = ""
